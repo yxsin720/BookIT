@@ -474,3 +474,29 @@ form.reserva {
 .hist-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 20px; margin-bottom: 12px; }
 .hist-item small { display: block; margin-top: 2px; color: var(--texto-suave); }
 .hist-item .estado { font-size: 13px; }
+
+/* ---------- Relatar problema (caixa de reclamações) ---------- */
+textarea {
+  font: inherit;
+  font-weight: 400;
+  padding: 11px 14px;
+  border: 1px solid #c9d0d8;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--texto);
+  resize: vertical;
+}
+.problema-form { max-width: 720px; margin-bottom: 20px; }
+.problema-texto { grid-column: 1 / -1; }
+.contagem { font-weight: 400; color: var(--texto-suave); }
+.contagem.ok { color: #14532d; }
+.sucesso { color: #14532d; font-weight: 700; }
+.problemas-titulo { margin: 32px 0 14px; font-size: 22px; }
+.problema { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.problema-corpo { flex: 1; min-width: 240px; }
+.problema-corpo h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.problema-corpo .estado { font-size: 13px; }
+.problema-meta { color: var(--texto-suave); font-size: 14px; }
+.estado.aberto { background: var(--vermelho-claro); color: #991b1b; }
+.estado.em-analise { background: #fef3c7; color: #78350f; }
+.estado.resolvido { background: #dcfce7; color: #14532d; }
