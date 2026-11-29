@@ -120,6 +120,14 @@ export default function Recursos() {
                     {disponivel ? 'Disponível' : 'Indisponível'}
                   </span>
 
+                  <button
+                    type="button"
+                    className="secundario"
+                    onClick={() => navigate('/problemas', { state: { recurso_id: r.id } })}
+                  >
+                    Relatar problema
+                  </button>
+
                   {disponivel && (
                     <div className="acoes">
                       {podeGerir && (
