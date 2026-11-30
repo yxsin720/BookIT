@@ -87,7 +87,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET}
-      IA_URLS: http://ia:8001
+      IA_URLS: http://ia-1:8001,http://ia-2:8001
     expose:
       - "8000"
     depends_on:
@@ -96,9 +96,21 @@ services:
       redis:
         condition: service_healthy
 
-  ia:
+  # Duas cópias do serviço de IA (redundância). A IA não guarda estado,
+  # por isso qualquer uma responde igual. A API tenta a ia-1 e, se falhar, a ia-2.
+  ia-1:
     build: ../../ia
     restart: on-failure
+    environment:
+      INSTANCIA: ia-1
+    expose:
+      - "8001"
+
+  ia-2:
+    build: ../../ia
+    restart: on-failure
+    environment:
+      INSTANCIA: ia-2
     expose:
       - "8001"
 
