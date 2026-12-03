@@ -11,6 +11,7 @@ import MinhasReservas from './pages/MinhasReservas.jsx'
 import Recursos from './pages/Recursos.jsx'
 import Problemas from './pages/Problemas.jsx'
 import PainelGestor from './pages/PainelGestor.jsx'
+import EstadoSistema from './pages/EstadoSistema.jsx'
 import Utilizadores from './pages/Utilizadores.jsx'
 
 export default function App() {
@@ -34,6 +35,7 @@ export default function App() {
 
         <Route element={<RotaProtegida perfis={['gestor', 'administrador']} />}>
           <Route path="gestor" element={<PainelGestor />} />
+          <Route path="estado" element={<EstadoSistema />} />
         </Route>
 
         <Route element={<RotaProtegida perfis={['administrador']} />}>

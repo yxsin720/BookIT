@@ -124,8 +124,11 @@ services:
       INSTANCIA: api-1
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
+      DATABASE_REPLICA_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db-replica:5432/${POSTGRES_DB}
       IA_URLS: http://ia-1:8001,http://ia-2:8001
       JWT_SECRET: ${JWT_SECRET}
+      CONTROLO_URL: http://controlo:8081
+      CONTROLO_TOKEN: ${CONTROLO_TOKEN:?Defina CONTROLO_TOKEN em infraestrutura/docker/.env}
 
   api-2:
     <<: *api-base
@@ -134,8 +137,11 @@ services:
       INSTANCIA: api-2
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
+      DATABASE_REPLICA_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db-replica:5432/${POSTGRES_DB}
       IA_URLS: http://ia-1:8001,http://ia-2:8001
       JWT_SECRET: ${JWT_SECRET}
+      CONTROLO_URL: http://controlo:8081
+      CONTROLO_TOKEN: ${CONTROLO_TOKEN:?Defina CONTROLO_TOKEN em infraestrutura/docker/.env}
 
   # ---------- IA: 2 instâncias (tolerância a faltas C2) ----------
   ia-1:
@@ -149,6 +155,22 @@ services:
     container_name: bookit-ia-2
     environment:
       INSTANCIA: ia-2
+
+  # ---------- Controlo: deixa a API ver/parar/arrancar os contentores ----------
+  # Não tem porta aberta para fora: só a API lhe fala, pela rede do Compose,
+  # com o segredo CONTROLO_TOKEN. Só mexe nos serviços da lista do controlo.py.
+  controlo:
+    build: ../../controlo
+    image: bookit-controlo:local
+    container_name: bookit-controlo
+    restart: unless-stopped
+    expose:
+      - "8081"
+    environment:
+      COMPOSE_PROJECT: bookit-db
+      CONTROLO_TOKEN: ${CONTROLO_TOKEN:?Defina CONTROLO_TOKEN em infraestrutura/docker/.env}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
 
   nginx:
     image: nginx:alpine
