@@ -3,7 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
+
 from app.config import INSTANCIA
+from app.routers import auth, indisponibilidades, problemas, recomendacoes, recursos, reservas
 from app.database import consultar
 from app.routers import auth, problemas, recomendacoes, recursos, reservas
 
@@ -16,6 +18,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
 app.include_router(recursos.router)
 app.include_router(auth.router)
 app.include_router(recomendacoes.router)
+app.include_router(indisponibilidades.router)
 app.include_router(reservas.router)
 app.include_router(problemas.router)
 
