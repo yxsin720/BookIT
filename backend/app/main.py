@@ -5,8 +5,9 @@ from sqlalchemy.exc import OperationalError
 
 from app.config import INSTANCIA
 from app.database import consultar
-from app.routers import (auth, indisponibilidades, problemas, reatribuicoes,
-                         recomendacoes, recursos, reservas_admin, reservas)
+from app.routers import (auth, estado, indisponibilidades, problemas,
+                         reatribuicoes, recomendacoes, recursos, reservas_admin,
+                         reservas)
 
 app = FastAPI(title="BookIT - API de reservas")
 
@@ -22,6 +23,7 @@ app.include_router(reatribuicoes.router)
 app.include_router(reservas_admin.router)
 app.include_router(reservas.router)
 app.include_router(problemas.router)
+app.include_router(estado.router)
 
 
 @app.exception_handler(OperationalError)
