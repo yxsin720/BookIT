@@ -6,3 +6,7 @@ class Indisponibilidade(BaseModel):
     inicio: str  # ex.: "2026-12-07T08:00:00"
     fim: str
     motivo: str = ""
+    
+class PedidoReatribuicao(BaseModel):
+    """Qual a indisponibilidade cujas reservas afetadas queremos reatribuir."""
+    indisponibilidade_id: int    
