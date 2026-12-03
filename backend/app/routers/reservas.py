@@ -9,10 +9,12 @@ from app.services.sessao import utilizador_atual
 router = APIRouter(prefix="/api", tags=["reservas"])
 
 SELECT_RESERVA = """
-    SELECT r.id, r.recurso_id, s.nome AS recurso_nome, r.n_pessoas, r.estado,
+    SELECT r.id, r.recurso_id, s.nome AS recurso_nome, t.nome AS tipo, r.n_pessoas, r.estado,
            to_char(lower(r.periodo) AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD"T"HH24:MI') AS inicio,
            to_char(upper(r.periodo) AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD"T"HH24:MI') AS fim
-    FROM reservas r JOIN recursos s ON s.id = r.recurso_id
+    FROM reservas r
+    JOIN recursos s ON s.id = r.recurso_id
+    JOIN tipos_recurso t ON t.id = s.tipo_id
 """
 
 
@@ -36,13 +38,16 @@ def criar_reserva(dados: NovaReserva, response: Response,
     except DBAPIError as erro:
         codigo = getattr(erro.orig, "pgcode", None)
         if codigo in ("23505", "23P01"):  # chave repetida ou sala ocupada
-            # Se já existe uma reserva com esta chave, é o MESMO pedido repetido
-            # (por exemplo, depois de uma falha de rede): devolve-a, sem duplicar.
-            existente = consultar(SELECT_RESERVA + " WHERE r.chave_idempotencia = :c",
-                                  c=idempotency_key)
+            # Se esta chave já criou uma reserva DESTE utilizador, é o mesmo pedido
+            # repetido (por exemplo, depois de uma falha de rede): devolve-a, sem duplicar.
+            existente = consultar(
+                SELECT_RESERVA + " WHERE r.chave_idempotencia = :c AND r.utilizador_id = :uid",
+                c=idempotency_key, uid=utilizador["id"])
             if existente:
                 response.status_code = 200
                 return existente[0]
+            if codigo == "23505":  # a chave pertence a outro utilizador
+                raise HTTPException(409, "Chave de idempotência já usada por outro pedido")
             raise HTTPException(409, "A sala já está reservada nesse horário")
         if codigo == "P0001":  # trigger da BD: sala inativa, indisponível ou sem capacidade
             raise HTTPException(400, str(erro.orig).split("\n")[0])

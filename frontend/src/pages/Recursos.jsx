@@ -120,6 +120,14 @@ export default function Recursos() {
                     {disponivel ? 'Disponível' : 'Indisponível'}
                   </span>
 
+                  <button
+                    type="button"
+                    className="secundario"
+                    onClick={() => navigate('/problemas', { state: { recurso_id: r.id } })}
+                  >
+                    Relatar problema
+                  </button>
+
                   {disponivel && (
                     <div className="acoes">
                       {podeGerir && (
@@ -127,12 +135,17 @@ export default function Recursos() {
                           Marcar indisponível
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => navigate('/nova-reserva', { state: { tipo: r.tipo } })}
-                      >
-                        Reservar
-                      </button>
+                      {/* MUDOU: o material não se reserva aqui por enquanto */}
+                      {r.tipo === 'equipamento' ? (
+                        <span className="recurso-meta">Reserva de material em breve</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => navigate('/nova-reserva', { state: { tipo: r.tipo } })}
+                        >
+                          Reservar
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
