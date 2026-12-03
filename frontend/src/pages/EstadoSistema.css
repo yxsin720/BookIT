@@ -1,0 +1,84 @@
+/* Página "Estado do sistema". Todas as classes começam por es- */
+
+.es-titulo { margin: 28px 0 14px; font-size: 22px; }
+
+.es-banner {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--raio, 10px);
+  font-size: 14px;
+}
+.es-banner.erro { background: var(--vermelho-claro, #fde2e0); color: #991b1b; }
+
+/* Mapa */
+.es-mapa-card { padding: 16px; margin-bottom: 0; }
+.es-mapa { display: block; width: 100%; height: auto; max-height: 420px; }
+
+.es-linha { fill: none; stroke: #b6bbc3; stroke-width: 1.6; }
+.es-linha.tracejada { stroke-dasharray: 5 5; }
+.es-linha.fora { stroke: #e8392f; stroke-dasharray: 4 4; opacity: 0.5; }
+
+.es-no rect { fill: #fff; stroke: #16a34a; stroke-width: 2; }
+.es-no.parado rect,
+.es-no.falha rect { fill: var(--vermelho-claro, #fde2e0); stroke: #e8392f; }
+.es-no.arrancar rect { fill: #fef3c7; stroke: #d97706; }
+.es-no.inexistente rect { fill: #f3f4f6; stroke: #9ca3af; stroke-dasharray: 5 4; }
+.es-no text { text-anchor: middle; fill: var(--texto, #111); }
+.es-no-nome { font-size: 15px; font-weight: 700; }
+.es-no-estado { font-size: 11px; fill: var(--texto-suave, #52565c); }
+
+/* Cartões dos contentores */
+.es-grelha {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.es-grelha .card { margin: 0; }
+.es-servico-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.es-servico h3 { margin: 0; font-size: 18px; }
+.es-papel { margin: 2px 0 0; color: var(--texto-suave, #52565c); font-size: 14px; }
+.es-detalhe { margin: 12px 0; font-size: 13px; color: var(--texto-suave, #52565c); }
+.es-servico .acoes button { padding: 7px 14px; font-size: 14px; }
+.es-confirmar p { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+
+.es-pilula {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.es-pilula.ok { background: #dcfce7; color: #14532d; }
+.es-pilula.parado,
+.es-pilula.falha { background: var(--vermelho-claro, #fde2e0); color: #991b1b; }
+.es-pilula.arrancar { background: #fef3c7; color: #78350f; }
+.es-pilula.inexistente { background: #f3f4f6; color: #374151; }
+
+.es-logs {
+  margin: 14px 0 0;
+  padding: 12px;
+  max-height: 220px;
+  overflow: auto;
+  background: #111;
+  color: #e5e7eb;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* Base de dados */
+.es-bd {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 20px;
+}
+.es-bd p { margin: 8px 0 0; font-size: 14px; color: var(--texto-suave, #52565c); }
+.es-numero { font-size: 22px; font-weight: 800; }
+
+.es-experimentar h2 { margin: 0 0 8px; font-size: 18px; }
+.es-experimentar ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.es-experimentar { margin-top: 20px; }
