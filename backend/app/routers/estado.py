@@ -3,6 +3,7 @@
 A API não fala com o Docker. Pede tudo ao contentor "controlo", com um segredo.
 """
 import httpx
+import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -10,13 +11,33 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.config import (CONTROLO_TOKEN, CONTROLO_URL, DATABASE_REPLICA_URL,
                         INSTANCIA)
 from app.database import consultar
-from app.services.sessao import exigir_perfil
+from app.services.seguranca import ler_token
+from app.services.sessao import esquema
 
 router = APIRouter(prefix="/api", tags=["estado do sistema"])
 
-# Para deixar só o administrador parar/arrancar contentores, troque nas rotas
-# de ação por: exigir_perfil("administrador")
-VER_E_CONTROLAR = exigir_perfil("gestor", "administrador")
+
+def gestor_ou_administrador(credenciais=Depends(esquema)):
+    """Quem pode ver e controlar o sistema.
+
+    Aqui o perfil vem do token de sessão e NÃO da base de dados (ao contrário do
+    resto da API). Assim a página continua a funcionar com a base de dados parada,
+    que é quando mais faz falta, por exemplo para a voltar a arrancar.
+    """
+    if credenciais is None:
+        raise HTTPException(401, "Precisa de fazer login")
+    try:
+        dados = ler_token(credenciais.credentials)
+    except jwt.PyJWTError:
+        raise HTTPException(401, "Sessão inválida ou expirada")
+    if dados.get("perfil") not in ("gestor", "administrador"):
+        raise HTTPException(403, "Sem permissão para esta operação")
+    return {"id": int(dados["sub"]), "perfil": dados["perfil"]}
+
+
+# Para deixar só o administrador parar/arrancar contentores, crie uma cópia desta
+# função que exija "administrador" e use-a nas rotas de ação.
+VER_E_CONTROLAR = gestor_ou_administrador
 
 ACOES = ("parar", "arrancar", "reiniciar")
 
