@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from custo import custo_total
+from custo import custo_total, explicar
 from modelo import criar_dominios, criar_variaveis
 from restricoes import aplicar_restricoes_unarias
 
@@ -41,6 +41,8 @@ def recomendar(pedido, recursos, reservas, k=5):
             "inicio": inicio.isoformat(),
             "fim": (inicio + timedelta(minutes=pedido["duracao_min"])).isoformat(),
             "custo": round(custo_total((recurso_id, inicio), pedido, recursos_por_id, reservas), 2),
+            # Porque é que esta opção foi escolhida (as mesmas parcelas do custo)
+            "motivos": explicar((recurso_id, inicio), pedido, recursos_por_id, reservas),
         }
         for recurso_id, inicio in escolhidas
     ]
