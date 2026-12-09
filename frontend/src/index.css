@@ -500,3 +500,9 @@ textarea {
 .estado.aberto { background: var(--vermelho-claro); color: #991b1b; }
 .estado.em-analise { background: #fef3c7; color: #78350f; }
 .estado.resolvido { background: #dcfce7; color: #14532d; }
+
+/* Painel do gestor: formulário "Marcar indisponível" */
+.painel-formulario { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; width: 100%; }
+.painel-formulario label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin: 0; }
+.painel-formulario input { padding: 6px 8px; font-size: 14px; }
+.painel-formulario input[type="text"] { min-width: 200px; }
