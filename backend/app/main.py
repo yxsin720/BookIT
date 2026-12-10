@@ -5,7 +5,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.config import INSTANCIA
 from app.database import consultar
-from app.routers import (auth, estado, indisponibilidades, problemas,
+from app.routers import (auth, estado, indisponibilidades, painel, problemas,
                          reatribuicoes, recomendacoes, recursos, reservas_admin,
                          reservas, utilizadores)
 
@@ -25,6 +25,7 @@ app.include_router(reservas.router)
 app.include_router(problemas.router)
 app.include_router(utilizadores.router)
 app.include_router(estado.router)
+app.include_router(painel.router)
 
 
 @app.exception_handler(OperationalError)

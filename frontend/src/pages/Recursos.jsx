@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
-import { pedirRecursos, marcarIndisponivel } from '../services/recursosService'
+import { pedirRecursos } from '../services/recursosService'
 import { maiuscula, NOMES_TIPO, nomeEdificio } from '../utils/recursos'
 
 const unicos = lista => [...new Set(lista)].filter(Boolean).sort()
@@ -49,11 +49,8 @@ export default function Recursos() {
 
   const mudar = (campo, valor) => setFiltros(f => ({ ...f, [campo]: valor }))
 
-  const marcar = async r => {
-    if (!window.confirm(`Marcar ${r.nome} como indisponível?`)) return
-    await marcarIndisponivel(r.id)
-    setRecursos(await pedirRecursos())
-  }
+  // Marcar indisponível faz-se no painel do gestor, que pede à IA salas novas para as reservas afetadas
+  const marcar = r => navigate('/gestor', { state: { recurso_id: r.id } })
 
   // Os filtros só mostram tipos e edifícios que existem
   const FILTRO_TIPO = [

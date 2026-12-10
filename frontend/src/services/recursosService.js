@@ -1,17 +1,15 @@
 import { api } from './api'
 
-// A API ainda não tem um endpoint para marcar um recurso como indisponível,
-// por isso essa marcação fica só no browser até a página ser recarregada.
-const indisponiveisLocais = new Set()
-
 export async function pedirRecursos() {
   const recursos = await api('/recursos')
-  return recursos.map(r => ({
-    ...r,
-    estado: r.ativo && !indisponiveisLocais.has(r.id) ? 'disponivel' : 'indisponivel',
-  }))
+  return recursos.map(r => ({ ...r, estado: r.ativo ? 'disponivel' : 'indisponivel' }))
 }
 
-export async function marcarIndisponivel(id) {
-  indisponiveisLocais.add(id)
-}
+// O gestor marca uma sala como indisponível num período (hora de Lisboa).
+// A API devolve a indisponibilidade criada e as reservas que ficam afetadas.
+export const marcarIndisponivel = (id, { inicio, fim, motivo }) =>
+  api(`/recursos/${id}/indisponibilidade`, { metodo: 'POST', corpo: { inicio, fim, motivo } })
+
+// A API pede à IA uma sala nova, à mesma hora, para cada reserva afetada.
+export const reatribuir = indisponibilidade_id =>
+  api('/reatribuicoes', { metodo: 'POST', corpo: { indisponibilidade_id } })
