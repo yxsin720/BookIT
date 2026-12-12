@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext.jsx'
 import { pedirRecursos } from '../services/recursosService'
 import { maiuscula, NOMES_TIPO, nomeEdificio } from '../utils/recursos'
 
@@ -30,12 +29,8 @@ function Filtro({ rotulo, opcoes, valor, aoEscolher }) {
 
 export default function Recursos() {
   const navigate = useNavigate()
-  const { utilizador } = useAuth()
   const [recursos, setRecursos] = useState(null)
   const [filtros, setFiltros] = useState({ tipo: '', edificio: '' })
-
-  const podeGerir = ['gestor', 'administrador'].includes(utilizador?.perfil)
-
   const [erro, setErro] = useState('')
 
   useEffect(() => {
@@ -48,9 +43,6 @@ export default function Recursos() {
   }, [])
 
   const mudar = (campo, valor) => setFiltros(f => ({ ...f, [campo]: valor }))
-
-  // Marcar indisponível faz-se no painel do gestor, que pede à IA salas novas para as reservas afetadas
-  const marcar = r => navigate('/gestor', { state: { recurso_id: r.id } })
 
   // Os filtros só mostram tipos e edifícios que existem
   const FILTRO_TIPO = [
@@ -73,7 +65,7 @@ export default function Recursos() {
   return (
     <>
       <h1>Recursos</h1>
-      <p className="subtitulo">Salas, laboratórios e equipamento da universidade.</p>
+      <p className="subtitulo">Salas e material da universidade.</p>
 
       <div className="filtros">
         <Filtro rotulo="Tipo" opcoes={FILTRO_TIPO} valor={filtros.tipo} aoEscolher={v => mudar('tipo', v)} />
@@ -95,13 +87,14 @@ export default function Recursos() {
         <div className="recursos-grelha">
           {visiveis.map(r => {
             const disponivel = r.estado === 'disponivel'
+            const material = r.tipo === 'equipamento'
             return (
               <article key={r.id} className={`espaco recurso ${disponivel ? '' : 'indisponivel'}`}>
                 <div className="espaco-corpo">
                   <b>{r.nome}</b>
                   <span className="recurso-meta">
                     {NOMES_TIPO[r.tipo] ?? r.tipo} · {nomeEdificio(r.edificio)}
-                    {r.tipo !== 'equipamento' && ` · até ${r.capacidade} pessoas`}
+                    {!material && ` · até ${r.capacidade} pessoas`}
                   </span>
                   {r.equipamentos.length > 0 && (
                     <div className="etiquetas">
@@ -113,38 +106,23 @@ export default function Recursos() {
                 </div>
 
                 <div className="recurso-rodape">
-                  <span className={`estado ${disponivel ? 'ativo' : 'em-baixo'}`}>
-                    {disponivel ? 'Disponível' : 'Indisponível'}
-                  </span>
+                  {!disponivel ? (
+                    <span className="estado em-baixo">Indisponível</span>
+                  ) : material ? (
+                    <span className="recurso-meta">Reserva de material em breve</span>
+                  ) : (
+                    <button type="button" onClick={() => navigate('/nova-reserva', { state: { tipo: r.tipo } })}>
+                      Reservar
+                    </button>
+                  )}
 
                   <button
                     type="button"
-                    className="secundario"
+                    className="link-pequeno"
                     onClick={() => navigate('/problemas', { state: { recurso_id: r.id } })}
                   >
                     Relatar problema
                   </button>
-
-                  {disponivel && (
-                    <div className="acoes">
-                      {podeGerir && (
-                        <button type="button" className="secundario" onClick={() => marcar(r)}>
-                          Marcar indisponível
-                        </button>
-                      )}
-                      {/* MUDOU: o material não se reserva aqui por enquanto */}
-                      {r.tipo === 'equipamento' ? (
-                        <span className="recurso-meta">Reserva de material em breve</span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => navigate('/nova-reserva', { state: { tipo: r.tipo } })}
-                        >
-                          Reservar
-                        </button>
-                      )}
-                    </div>
-                  )}
                 </div>
               </article>
             )

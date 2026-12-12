@@ -29,44 +29,59 @@ export default function Login() {
 
   return (
     <div className="auth">
-      <Link to="/" className="logo">Book<span>IT</span></Link>
-      <h1>Entrar</h1>
-      <p className="subtitulo">Reserve salas, laboratórios e equipamentos num só sítio.</p>
+      {/* Lado escuro: marca e o que se ganha ao entrar */}
+      <aside className="auth-lado">
+        <Link to="/" className="logo">Book<span>IT</span></Link>
+        <div>
+          <h2>Bem-vindo de volta.</h2>
+          <ul>
+            <li>Sugestões de salas em segundos</li>
+            <li>As suas reservas num só sítio</li>
+            <li>Aviso se a sua sala mudar</li>
+          </ul>
+        </div>
+        <Link to="/" className="auth-voltar">← Voltar ao início</Link>
+      </aside>
 
-      <form onSubmit={submeter}>
-        <label>
-          Email
-          <input
-            type="email"
-            required
-            value={form.email}
-            onChange={e => mudar('email', e.target.value)}
-          />
-        </label>
+      <main className="auth-conteudo">
+        <h1>Entrar</h1>
+        <p className="subtitulo">Use o email e a palavra-passe da sua conta BookIT.</p>
 
-        <label>
-          Palavra-passe
-          <input
-            type="password"
-            required
-            value={form.password}
-            onChange={e => mudar('password', e.target.value)}
-          />
-        </label>
+        <form onSubmit={submeter}>
+          <label>
+            Email
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="nome@exemplo.pt"
+              value={form.email}
+              onChange={e => mudar('email', e.target.value)}
+            />
+          </label>
 
-        {erro && <p role="alert">{erro}</p>}
+          <label>
+            Palavra-passe
+            <input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={form.password}
+              onChange={e => mudar('password', e.target.value)}
+            />
+          </label>
 
-        <button type="submit" disabled={aEntrar}>
-          {aEntrar ? 'A entrar…' : 'Entrar'}
-        </button>
-      </form>
+          {erro && <p role="alert">{erro}</p>}
 
-      <p className="auth-rodape">
-        Ainda não tem conta? <Link to="/registo">Criar conta</Link>
-      </p>
-      <p className="auth-rodape">
-        <Link to="/">← Voltar ao início</Link>
-      </p>
+          <button type="submit" className="vermelho" disabled={aEntrar}>
+            {aEntrar ? 'A entrar…' : 'Entrar'}
+          </button>
+        </form>
+
+        <p className="auth-rodape">
+          Ainda não tem conta? <Link to="/registo">Criar conta</Link>
+        </p>
+      </main>
     </div>
   )
 }

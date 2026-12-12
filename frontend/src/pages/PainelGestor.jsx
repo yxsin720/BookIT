@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { pedirPainel } from '../services/painelService'
 import { pedirRecursos, marcarIndisponivel, reatribuir } from '../services/recursosService'
+import { pedirTodosProblemas } from '../services/problemasService'
 import { formatarData, formatarHora, formatarIntervalo } from '../utils/datas'
-
-const nomeEdificio = e => (e === 'Biblioteca' ? 'Biblioteca' : `Edifício ${e}`)
+import { nomeEdificio } from '../utils/recursos'
 
 const hoje = () => new Date().toLocaleDateString('sv-SE') // AAAA-MM-DD na hora local
 
@@ -14,6 +14,7 @@ export default function PainelGestor() {
   const location = useLocation()
   const [painel, setPainel] = useState(null)
   const [recursos, setRecursos] = useState(null)
+  const [problemasAbertos, setProblemasAbertos] = useState(null)
   const [erro, setErro] = useState('')
 
   // Formulário "Marcar indisponível": aberto para uma sala de cada vez
@@ -23,10 +24,16 @@ export default function PainelGestor() {
   const [resultado, setResultado] = useState(null)
 
   const carregar = () =>
-    Promise.all([pedirPainel(), pedirRecursos()])
-      .then(([p, r]) => {
+    Promise.all([
+      pedirPainel(),
+      pedirRecursos(),
+      // se a lista de problemas falhar, o resto do painel continua a aparecer
+      pedirTodosProblemas('aberto').catch(() => null),
+    ])
+      .then(([p, r, problemas]) => {
         setPainel(p)
         setRecursos(r)
+        setProblemasAbertos(problemas ? problemas.length : null)
       })
       .catch(e => setErro(e.message))
 
@@ -91,6 +98,11 @@ export default function PainelGestor() {
               <span>Reservas mudadas pela IA</span>
               <strong>{painel.indicadores.reatribuicoes}</strong>
             </div>
+            <div className={`card ${problemasAbertos > 0 ? 'alerta' : ''}`}>
+              <span>Problemas abertos</span>
+              <strong>{problemasAbertos ?? '–'}</strong>
+              <Link to="/problemas" className="indicador-link">Ver problemas →</Link>
+            </div>
           </div>
 
           {/* Resultado da última marcação */}
@@ -105,7 +117,7 @@ export default function PainelGestor() {
                     : '.')}
               {resultado.reatribuidas.map(r => (
                 <small key={r.reserva_id} style={{ display: 'block' }}>
-                  Reserva {r.reserva_id} → {r.recurso_nome}, {formatarIntervalo(r.inicio, r.fim)}
+                  {formatarIntervalo(r.inicio, r.fim)}: {resultado.sala} → {r.recurso_nome}
                 </small>
               ))}
             </div>
@@ -114,71 +126,73 @@ export default function PainelGestor() {
           {/* Recursos */}
           <h2>Recursos</h2>
 
-          {recursos.map(r => {
-            const indisponivel = indisponivelDe(r.id)
-            const estado = !r.ativo
-              ? { classe: 'em-baixo', texto: 'Desativado' }
-              : indisponivel?.agora
-                ? { classe: 'em-baixo', texto: 'Indisponível agora' }
-                : indisponivel
-                  ? { classe: 'reatribuida', texto: `Indisponível ${formatarIntervalo(indisponivel.inicio, indisponivel.fim)}` }
-                  : { classe: 'ativo', texto: 'Disponível' }
+          <div className="lista-painel">
+            {recursos.map(r => {
+              const indisponivel = indisponivelDe(r.id)
+              const estado = !r.ativo
+                ? { classe: 'em-baixo', texto: 'Desativado' }
+                : indisponivel?.agora
+                  ? { classe: 'em-baixo', texto: 'Indisponível agora' }
+                  : indisponivel
+                    ? { classe: 'reatribuida', texto: `Indisponível ${formatarIntervalo(indisponivel.inicio, indisponivel.fim)}` }
+                    : { classe: 'ativo', texto: 'Disponível' }
 
-            return (
-              <div key={r.id} className="card painel-linha">
-                <div className="painel-nome">
-                  <b>{r.nome}</b>
-                  <small>{nomeEdificio(r.edificio)}</small>
+              return (
+                <div key={r.id} className="painel-linha">
+                  <div className="painel-nome">
+                    <b>{r.nome}</b>
+                    <small>{nomeEdificio(r.edificio)}</small>
+                  </div>
+
+                  <span className={`estado ${estado.classe}`}>{estado.texto}</span>
+
+                  {r.ativo && aMarcar !== r.id && (
+                    <button type="button" className="secundario" onClick={() => abrir(r.id)}>
+                      Marcar indisponível
+                    </button>
+                  )}
+
+                  {aMarcar === r.id && (
+                    <form
+                      className="painel-formulario"
+                      onSubmit={e => {
+                        e.preventDefault()
+                        confirmar(r)
+                      }}
+                    >
+                      <label>
+                        Dia
+                        <input type="date" required value={formulario.data} onChange={e => mudar('data', e.target.value)} />
+                      </label>
+                      <label>
+                        Das
+                        <input type="time" required value={formulario.inicio} onChange={e => mudar('inicio', e.target.value)} />
+                      </label>
+                      <label>
+                        Às
+                        <input type="time" required value={formulario.fim} onChange={e => mudar('fim', e.target.value)} />
+                      </label>
+                      <label>
+                        Motivo
+                        <input
+                          type="text"
+                          placeholder="Ex.: projetor avariado"
+                          value={formulario.motivo}
+                          onChange={e => mudar('motivo', e.target.value)}
+                        />
+                      </label>
+                      <button type="submit" disabled={ocupado}>
+                        {ocupado ? 'A pedir salas à IA…' : 'Confirmar e reatribuir'}
+                      </button>
+                      <button type="button" className="secundario" onClick={() => setAMarcar(null)}>
+                        Cancelar
+                      </button>
+                    </form>
+                  )}
                 </div>
-
-                <span className={`estado ${estado.classe}`}>{estado.texto}</span>
-
-                {r.ativo && aMarcar !== r.id && (
-                  <button type="button" className="secundario" onClick={() => abrir(r.id)}>
-                    Marcar indisponível
-                  </button>
-                )}
-
-                {aMarcar === r.id && (
-                  <form
-                    className="painel-formulario"
-                    onSubmit={e => {
-                      e.preventDefault()
-                      confirmar(r)
-                    }}
-                  >
-                    <label>
-                      Dia
-                      <input type="date" required value={formulario.data} onChange={e => mudar('data', e.target.value)} />
-                    </label>
-                    <label>
-                      Das
-                      <input type="time" required value={formulario.inicio} onChange={e => mudar('inicio', e.target.value)} />
-                    </label>
-                    <label>
-                      Às
-                      <input type="time" required value={formulario.fim} onChange={e => mudar('fim', e.target.value)} />
-                    </label>
-                    <label>
-                      Motivo
-                      <input
-                        type="text"
-                        placeholder="Ex.: projetor avariado"
-                        value={formulario.motivo}
-                        onChange={e => mudar('motivo', e.target.value)}
-                      />
-                    </label>
-                    <button type="submit" disabled={ocupado}>
-                      {ocupado ? 'A pedir salas à IA…' : 'Confirmar e reatribuir'}
-                    </button>
-                    <button type="button" className="secundario" onClick={() => setAMarcar(null)}>
-                      Cancelar
-                    </button>
-                  </form>
-                )}
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
 
           {/* Reservas que mudaram de sala */}
           <h2>Reatribuídas recentemente</h2>
