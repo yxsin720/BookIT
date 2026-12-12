@@ -678,6 +678,17 @@ form.reserva {
 .estado.confirmada { background: var(--ok-claro); color: var(--ok); }
 .estado.cancelada { background: var(--suave); color: var(--texto-suave); }
 .estado.reatribuida { background: var(--aviso-claro); color: var(--aviso); }
+.lista-reservas li { grid-template-columns: 96px minmax(0, 1fr) auto 200px; }
+.lista-reservas li.apagada { opacity: 0.65; }
+.reserva-acao { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.reserva-acao span { font-size: 14px; font-weight: 700; }
+.reserva-acao button { padding: 8px 14px; font-size: 14px; }
+.vazio { padding: 28px; text-align: center; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); }
+.vazio p { margin: 0 0 14px; color: var(--texto-suave); }
+@media (max-width: 700px) {
+  .lista-reservas li { grid-template-columns: 80px minmax(0, 1fr); }
+  .reserva-acao { justify-content: flex-start; }
+}
 .aviso-reatribuida {
   margin-top: 10px;
   padding: 10px 14px;
@@ -717,6 +728,11 @@ button.link-pequeno:hover { background: none; color: var(--vermelho); }
 .hist-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 20px; margin-bottom: 12px; }
 .hist-item small { display: block; margin-top: 2px; color: var(--texto-suave); }
 .hist-item .estado { font-size: 13px; }
+.lista-painel { margin-bottom: 8px; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); }
+.lista-painel .painel-linha { margin: 0; border-top: 1px solid var(--borda); }
+.lista-painel .painel-linha:first-child { border-top: 0; }
+.indicador-link { display: inline-block; margin-top: 6px; color: var(--vermelho); font-size: 14px; font-weight: 700; text-decoration: none; }
+.indicador-link:hover { text-decoration: underline; }
 
 /* ---------- Relatar problema (caixa de reclamações) ---------- */
 textarea {
@@ -743,6 +759,14 @@ textarea {
 .estado.aberto { background: var(--vermelho-claro); color: var(--vermelho-hover); }
 .estado.em-analise { background: var(--aviso-claro); color: var(--aviso); }
 .estado.resolvido { background: var(--ok-claro); color: var(--ok); }
+.lista-problemas li { grid-template-columns: minmax(0, 1fr) auto auto; }
+.problema-descricao { margin: 6px 0 0; font-size: 14px; color: var(--texto); }
+.filtro-estado { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.filtro-estado span { font-size: 14px; font-weight: 700; color: var(--texto-suave); margin-right: 4px; }
+.filtro-estado .chip { padding: 6px 14px; font-size: 13px; }
+@media (max-width: 700px) {
+  .lista-problemas li { grid-template-columns: 1fr; }
+}
 
 /* Painel do gestor: formulário "Marcar indisponível" */
 .painel-formulario { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; width: 100%; }

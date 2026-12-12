@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { pedirReservas, cancelarReserva } from '../services/reservasService'
-import { formatarData, formatarHora } from '../utils/datas'
+import { formatarHora } from '../utils/datas'
 
 const ABAS = [
   { valor: 'proximas', nome: 'Próximas' },
@@ -17,8 +18,12 @@ const VAZIO = {
 const ESTADOS = {
   confirmada: 'Confirmada',
   cancelada: 'Cancelada',
-  reatribuida: 'Reatribuída',
+  reatribuida: 'Mudou de sala',
 }
+
+// "quarta" e "16/12" para a coluna do dia (como nas Opções)
+const diaSemana = iso => new Date(iso).toLocaleDateString('pt-PT', { weekday: 'short' }).replace('.', '')
+const diaMes = iso => new Date(iso).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' }).replace('.', '')
 
 // Em que separador fica cada reserva
 function separador(r, agora) {
@@ -30,7 +35,7 @@ export default function MinhasReservas() {
   const [reservas, setReservas] = useState(null)
   const [aba, setAba] = useState('proximas')
   const [agora] = useState(() => Date.now())
-
+  const [aConfirmar, setAConfirmar] = useState(null) // id da reserva a cancelar
   const [erro, setErro] = useState('')
 
   useEffect(() => {
@@ -43,33 +48,29 @@ export default function MinhasReservas() {
   }, [])
 
   const cancelar = async id => {
-    if (!window.confirm('Cancelar esta reserva?')) return
     setErro('')
     try {
       await cancelarReserva(id)
       setReservas(await pedirReservas())
     } catch (err) {
       setErro(err.message)
+    } finally {
+      setAConfirmar(null)
     }
   }
 
-  let visiveis = []
   const contar = valor => (reservas ? reservas.filter(r => separador(r, agora) === valor).length : 0)
 
-  if (reservas) {
-    visiveis = reservas
-      .filter(r => separador(r, agora) === aba)
-      .sort((a, b) =>
-        aba === 'proximas'
-          ? new Date(a.inicio) - new Date(b.inicio)
-          : new Date(b.inicio) - new Date(a.inicio)
-      )
-  }
+  const visiveis = (reservas ?? [])
+    .filter(r => separador(r, agora) === aba)
+    .sort((a, b) =>
+      aba === 'proximas' ? new Date(a.inicio) - new Date(b.inicio) : new Date(b.inicio) - new Date(a.inicio)
+    )
 
   return (
     <>
       <h1>As minhas reservas</h1>
-      <p className="subtitulo">Veja as suas reservas e cancele, se precisar.</p>
+      <p className="subtitulo">As salas que reservou. Pode cancelar as próximas.</p>
 
       {erro && <p role="alert">{erro}</p>}
 
@@ -92,33 +93,51 @@ export default function MinhasReservas() {
           </div>
 
           {visiveis.length === 0 ? (
-            <p>{VAZIO[aba]}</p>
+            <div className="vazio">
+              <p>{VAZIO[aba]}</p>
+              {aba === 'proximas' && <Link to="/nova-reserva" className="botao vermelho">Fazer uma reserva</Link>}
+            </div>
           ) : (
-            visiveis.map(r => (
-              <article key={r.id} className={`card minha-reserva ${r.estado === 'cancelada' ? 'apagada' : ''}`}>
-                <div className="minha-corpo">
-                  <h2>
-                    {r.nome}
-                    <span className={`estado ${r.estado}`}>{ESTADOS[r.estado] ?? r.estado}</span>
-                  </h2>
-                  <p>{formatarData(r.inicio)}, das {formatarHora(r.inicio)} às {formatarHora(r.fim)}</p>
-                  <p>{r.n_pessoas} {r.n_pessoas === 1 ? 'pessoa' : 'pessoas'}</p>
+            <ol className="lista-opcoes lista-reservas">
+              {visiveis.map(r => (
+                <li key={r.id} className={r.estado === 'cancelada' ? 'apagada' : ''}>
+                  <div className="op-quando">
+                    <span>{diaSemana(r.inicio)}</span>
+                    <b>{diaMes(r.inicio)}</b>
+                    <span>{formatarHora(r.inicio)}–{formatarHora(r.fim)}</span>
+                  </div>
 
-                  {r.reatribuida_de && (
-                    <p className="aviso-reatribuida">
-                      Mudámos a sua reserva de {r.reatribuida_de}
-                      {r.motivo && ` (${r.motivo})`}.
-                    </p>
-                  )}
-                </div>
+                  <div className="op-sala">
+                    <b>{r.nome}</b>
+                    <span>{r.n_pessoas} {r.n_pessoas === 1 ? 'pessoa' : 'pessoas'}</span>
+                    {r.reatribuida_de && (
+                      <p className="op-porque">
+                        Mudámos a sua reserva de {r.reatribuida_de}
+                        {r.motivo && ` (${r.motivo})`}.
+                      </p>
+                    )}
+                  </div>
 
-                {r.estado === 'confirmada' && aba === 'proximas' && (
-                  <button type="button" className="secundario" onClick={() => cancelar(r.id)}>
-                    Cancelar
-                  </button>
-                )}
-              </article>
-            ))
+                  <span className={`estado ${r.estado}`}>{ESTADOS[r.estado] ?? r.estado}</span>
+
+                  <div className="reserva-acao">
+                    {r.estado === 'confirmada' && aba === 'proximas' && (
+                      aConfirmar === r.id ? (
+                        <>
+                          <span>Cancelar?</span>
+                          <button type="button" className="vermelho" onClick={() => cancelar(r.id)}>Sim</button>
+                          <button type="button" className="secundario" onClick={() => setAConfirmar(null)}>Não</button>
+                        </>
+                      ) : (
+                        <button type="button" className="secundario" onClick={() => setAConfirmar(r.id)}>
+                          Cancelar
+                        </button>
+                      )
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
           )}
         </>
       )}
