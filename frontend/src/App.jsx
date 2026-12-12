@@ -35,10 +35,11 @@ export default function App() {
 
         <Route element={<RotaProtegida perfis={['gestor', 'administrador']} />}>
           <Route path="gestor" element={<PainelGestor />} />
-          <Route path="estado" element={<EstadoSistema />} />
         </Route>
 
+        {/* Só o administrador: utilizadores e estado do sistema (parar e arrancar contentores) */}
         <Route element={<RotaProtegida perfis={['administrador']} />}>
+          <Route path="estado" element={<EstadoSistema />} />
           <Route path="utilizadores" element={<Utilizadores />} />
         </Route>
 
