@@ -1,14 +1,21 @@
-import { NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 
 const LINKS = [
   { to: '/nova-reserva', texto: 'Nova reserva' },
   { to: '/minhas-reservas', texto: 'As minhas reservas' },
   { to: '/recursos', texto: 'Recursos' },
+  { to: '/problemas', texto: 'Relatar problema' },
   { to: '/gestor', texto: 'Painel do gestor', perfis: ['gestor', 'administrador'] },
   { to: '/estado', texto: 'Estado do sistema', perfis: ['gestor', 'administrador'] },
   { to: '/utilizadores', texto: 'Utilizadores', perfis: ['administrador'] },
 ]
+
+const NOMES_PERFIL = {
+  utilizador: 'Utilizador',
+  gestor: 'Gestor',
+  administrador: 'Administrador',
+}
 
 export default function Navbar() {
   const { utilizador, terminarSessao } = useAuth()
@@ -24,11 +31,11 @@ export default function Navbar() {
 
   return (
     <header className="navbar">
-      <div className="logo">
+      <Link to="/" className="logo">
         Book<span>IT</span>
-      </div>
+      </Link>
       <nav>
-        {visiveis.map((l) => (
+        {visiveis.map(l => (
           <NavLink
             key={l.to}
             to={l.to}
@@ -41,8 +48,13 @@ export default function Navbar() {
       <div className="navbar-user">
         {utilizador ? (
           <>
-            {utilizador.nome} ({utilizador.perfil})
-            <button type="button" onClick={sair}>Sair</button>
+            <span className="navbar-nome">
+              {utilizador.nome}
+              <small className="perfil-etiqueta">
+                {NOMES_PERFIL[utilizador.perfil] ?? utilizador.perfil}
+              </small>
+            </span>
+            <button type="button" className="secundario" onClick={sair}>Sair</button>
           </>
         ) : (
           <NavLink to="/login">Entrar</NavLink>
