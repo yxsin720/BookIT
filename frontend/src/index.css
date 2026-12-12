@@ -273,6 +273,12 @@ th,
 td { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--borda); }
 th { font-size: 13px; color: var(--texto-suave); background: var(--suave); }
 tbody tr:last-child td { border-bottom: 0; }
+.filtros-utilizadores { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 18px; }
+.filtros-utilizadores label { min-width: 200px; }
+td select { padding: 7px 10px; font-size: 14px; }
+tr.desativado td { color: var(--texto-suave); }
+.conta { display: flex; align-items: center; gap: 12px; }
+.conta .estado { font-size: 13px; }
 
 /* Login e Criar conta: lado escuro com a marca + formulário */
 .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
