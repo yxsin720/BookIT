@@ -10,13 +10,19 @@ from app.services.sessao import utilizador_atual
 
 router = APIRouter(prefix="/api", tags=["reservas"])
 
+# reatribuida_de e motivo: se a IA mudou esta reserva de sala, diz de que sala veio e porquê
 SELECT_RESERVA = """
     SELECT r.id, r.recurso_id, s.nome AS recurso_nome, t.nome AS tipo, r.n_pessoas, r.estado,
            to_char(lower(r.periodo) AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD"T"HH24:MI') AS inicio,
-           to_char(upper(r.periodo) AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD"T"HH24:MI') AS fim
+           to_char(upper(r.periodo) AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD"T"HH24:MI') AS fim,
+           sala_antiga.nome AS reatribuida_de, i.motivo
     FROM reservas r
     JOIN recursos s ON s.id = r.recurso_id
     JOIN tipos_recurso t ON t.id = s.tipo_id
+    LEFT JOIN reatribuicoes ra ON ra.reserva_nova_id = r.id
+    LEFT JOIN reservas antiga ON antiga.id = ra.reserva_antiga_id
+    LEFT JOIN recursos sala_antiga ON sala_antiga.id = antiga.recurso_id
+    LEFT JOIN indisponibilidades i ON i.id = ra.indisponibilidade_id
 """
 
 
