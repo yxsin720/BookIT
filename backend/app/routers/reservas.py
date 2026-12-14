@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -18,10 +20,43 @@ SELECT_RESERVA = """
 """
 
 
+def validar_periodo(dados: NovaReserva):
+    """Recusa reservas com datas impossíveis, no passado ou fora do horário da sala."""
+    try:
+        inicio = datetime.fromisoformat(dados.inicio)
+        fim = datetime.fromisoformat(dados.fim)
+    except ValueError:
+        raise HTTPException(400, "Data ou hora inválida")
+    if fim <= inicio:
+        raise HTTPException(400, "A hora de fim tem de ser depois da hora de início")
+    if fim.date() != inicio.date():
+        raise HTTPException(400, "A reserva tem de começar e acabar no mesmo dia")
+
+    # Hora atual de Lisboa (vem da BD) e horário da sala nesse dia da semana
+    # (na BD: 0 = domingo ... 6 = sábado; em Python: 0 = segunda ... 6 = domingo)
+    linha = consultar("""
+        SELECT (now() AT TIME ZONE 'Europe/Lisbon') AS agora,
+               (SELECT abertura FROM horario_funcionamento
+                WHERE recurso_id = :rid AND dia_semana = :dia) AS abertura,
+               (SELECT fecho FROM horario_funcionamento
+                WHERE recurso_id = :rid AND dia_semana = :dia) AS fecho
+    """, rid=dados.recurso_id, dia=(inicio.weekday() + 1) % 7)[0]
+
+    if inicio < linha["agora"]:
+        raise HTTPException(400, "Não é possível reservar no passado")
+    if linha["abertura"] is None:
+        raise HTTPException(400, "Este recurso está fechado nesse dia")
+    if inicio.time() < linha["abertura"] or fim.time() > linha["fecho"]:
+        raise HTTPException(
+            400, f"Fora do horário: este recurso abre às {linha['abertura']:%H:%M} "
+                 f"e fecha às {linha['fecho']:%H:%M}")
+
+
 @router.post("/reservas", status_code=201)
 def criar_reserva(dados: NovaReserva, response: Response,
                   idempotency_key: str = Header(),
                   utilizador=Depends(utilizador_atual)):
+    validar_periodo(dados)
     try:
         with engine.begin() as bd:  # uma transação: ou grava tudo, ou nada
             reserva_id = bd.execute(text("""
