@@ -26,16 +26,18 @@ export default function Opcoes() {
   const [resultado, setResultado] = useState(null)
   const [aReservar, setAReservar] = useState(false)
   const [erro, setErro] = useState('')
+  const [aviso, setAviso] = useState('') // a sala escolhida foi reservada por outra pessoa
+
+  const procurar = () =>
+    pedirOpcoes(pedido)
+      .then(setResultado)
+      .catch(err => {
+        setErro(err.message)
+        setResultado({ opcoes: [], tempo_ms: 0, origem: null })
+      })
 
   useEffect(() => {
-    if (pedido) {
-      pedirOpcoes(pedido)
-        .then(setResultado)
-        .catch(err => {
-          setErro(err.message)
-          setResultado({ opcoes: [], tempo_ms: 0, origem: null })
-        })
-    }
+    if (pedido) procurar()
   }, [pedido])
 
   // quem abre /opcoes sem passar pelo formulário volta à Nova reserva
@@ -44,11 +46,19 @@ export default function Opcoes() {
   const reservar = async opcao => {
     setAReservar(true)
     setErro('')
+    setAviso('')
     try {
       await criarReserva(opcao, pedido, resultado.origem ?? 'ia')
       navigate('/minhas-reservas')
     } catch (err) {
-      setErro(err.message)
+      if (err.estado === 409) {
+        // Outra pessoa reservou esta sala entretanto: pede de novo as salas que continuam livres
+        setAviso(`${opcao.nome} acabou de ser reservada por outra pessoa. Atualizámos a lista.`)
+        setResultado(null)
+        await procurar()
+      } else {
+        setErro(err.message)
+      }
     } finally {
       setAReservar(false)
     }
@@ -71,6 +81,12 @@ export default function Opcoes() {
           {resultado.origem === 'primeiro_livre' && (
             <p className="aviso-reatribuida" role="status">
               Não foi possível ordenar pelas suas preferências. Estas são as primeiras salas livres.
+            </p>
+          )}
+
+          {aviso && (
+            <p className="aviso-reatribuida" role="status">
+              {aviso}
             </p>
           )}
 

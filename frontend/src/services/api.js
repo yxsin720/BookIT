@@ -39,7 +39,9 @@ export async function api(caminho, { metodo = 'GET', corpo, cabecalhos = {} } = 
     }
     const detalhe = dados?.detail
     const mensagem = typeof detalhe === 'string' ? detalhe : `Erro ${resposta.status} no servidor`
-    throw new Error(mensagem)
+    const erro = new Error(mensagem)
+    erro.estado = resposta.status // ex.: 409 quando a sala já foi reservada por outra pessoa
+    throw erro
   }
 
   return dados
