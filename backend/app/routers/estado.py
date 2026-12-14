@@ -1,4 +1,4 @@
-"""Estado do sistema: ver os contentores e pará-los/arrancá-los (gestor e administrador).
+"""Estado do sistema: ver os contentores e pará-los/arrancá-los (só o administrador).
 
 A API não fala com o Docker. Pede tudo ao contentor "controlo", com um segredo.
 """
@@ -17,8 +17,8 @@ from app.services.sessao import esquema
 router = APIRouter(prefix="/api", tags=["estado do sistema"])
 
 
-def gestor_ou_administrador(credenciais=Depends(esquema)):
-    """Quem pode ver e controlar o sistema.
+def so_administrador(credenciais=Depends(esquema)):
+    """Só o administrador pode ver e controlar o sistema.
 
     Aqui o perfil vem do token de sessão e NÃO da base de dados (ao contrário do
     resto da API). Assim a página continua a funcionar com a base de dados parada,
@@ -30,14 +30,13 @@ def gestor_ou_administrador(credenciais=Depends(esquema)):
         dados = ler_token(credenciais.credentials)
     except jwt.PyJWTError:
         raise HTTPException(401, "Sessão inválida ou expirada")
-    if dados.get("perfil") not in ("gestor", "administrador"):
+    if dados.get("perfil") != "administrador":
         raise HTTPException(403, "Sem permissão para esta operação")
     return {"id": int(dados["sub"]), "perfil": dados["perfil"]}
 
 
-# Para deixar só o administrador parar/arrancar contentores, crie uma cópia desta
-# função que exija "administrador" e use-a nas rotas de ação.
-VER_E_CONTROLAR = gestor_ou_administrador
+# Todas as rotas desta página (ver, logs, parar/arrancar) são só do administrador
+VER_E_CONTROLAR = so_administrador
 
 ACOES = ("parar", "arrancar", "reiniciar")
 
