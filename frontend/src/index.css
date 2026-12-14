@@ -779,3 +779,36 @@ textarea {
 .painel-formulario label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin: 0; }
 .painel-formulario input { padding: 6px 8px; font-size: 14px; }
 .painel-formulario input[type="text"] { min-width: 200px; }
+
+/* Painel do gestor: separadores e tabela "Todas as reservas" */
+.indicador-texto { font-size: 24px !important; }
+.filtros-tabela { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 14px; }
+.filtros-tabela input,
+.filtros-tabela select { padding: 9px 12px; font-size: 14px; }
+.filtros-tabela input[type='search'] { min-width: 220px; }
+.filtros-tabela button { margin-left: auto; padding: 9px 16px; font-size: 14px; }
+.tabela-rolar { overflow-x: auto; }
+.tabela-reservas td { padding: 12px 14px; font-size: 14px; }
+.tabela-reservas th { padding: 0; }
+button.ordenar {
+  width: 100%;
+  padding: 12px 14px;
+  background: none;
+  border: 0;
+  color: var(--texto-suave);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+button.ordenar:hover { background: none; color: var(--texto); }
+.tabela-reservas tbody tr:nth-child(even) td { background: #fbf8f2; }
+.tabela-reservas .estado { font-size: 12px; }
+.tabela-id { color: var(--texto-suave); }
+.tabela-acao { white-space: nowrap; text-align: right; }
+.tabela-acao span { margin-right: 8px; font-weight: 700; }
+.tabela-acao .link-pequeno + .link-pequeno { margin-left: 8px; }
+button.link-pequeno.perigo { color: var(--vermelho); }
+.paginacao { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 14px; color: var(--texto-suave); font-size: 14px; }
+.paginacao button { padding: 8px 14px; font-size: 14px; }

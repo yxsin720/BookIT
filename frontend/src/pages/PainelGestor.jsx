@@ -5,6 +5,7 @@ import { pedirRecursos, marcarIndisponivel, reatribuir } from '../services/recur
 import { pedirTodosProblemas } from '../services/problemasService'
 import { formatarData, formatarHora, formatarIntervalo } from '../utils/datas'
 import { nomeEdificio } from '../utils/recursos'
+import TabelaReservas from '../components/TabelaReservas.jsx'
 
 const hoje = () => new Date().toLocaleDateString('sv-SE') // AAAA-MM-DD na hora local
 
@@ -16,6 +17,8 @@ export default function PainelGestor() {
   const [recursos, setRecursos] = useState(null)
   const [problemasAbertos, setProblemasAbertos] = useState(null)
   const [erro, setErro] = useState('')
+  // Separador aberto: "recursos" (o painel de sempre) ou "reservas" (a tabela de todas as reservas)
+  const [separador, setSeparador] = useState('recursos')
 
   // Formulário "Marcar indisponível": aberto para uma sala de cada vez
   const [aMarcar, setAMarcar] = useState(location.state?.recurso_id ?? null)
@@ -78,9 +81,30 @@ export default function PainelGestor() {
       <h1>Painel do gestor</h1>
       <p className="subtitulo">Estado dos recursos e das reservas, num só sítio.</p>
 
-      {erro && <p role="alert">{erro}</p>}
+      <div className="abas">
+        <button
+          type="button"
+          className={separador === 'recursos' ? 'aba ativa' : 'aba'}
+          aria-pressed={separador === 'recursos'}
+          onClick={() => setSeparador('recursos')}
+        >
+          Recursos
+        </button>
+        <button
+          type="button"
+          className={separador === 'reservas' ? 'aba ativa' : 'aba'}
+          aria-pressed={separador === 'reservas'}
+          onClick={() => setSeparador('reservas')}
+        >
+          Todas as reservas
+        </button>
+      </div>
 
-      {painel === null || recursos === null ? (
+      {separador === 'reservas' && <TabelaReservas />}
+
+      {separador === 'recursos' && erro && <p role="alert">{erro}</p>}
+
+      {separador !== 'recursos' ? null : painel === null || recursos === null ? (
         !erro && <p>A carregar painel…</p>
       ) : (
         <>

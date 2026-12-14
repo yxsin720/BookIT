@@ -63,11 +63,12 @@ def minhas_reservas(utilizador=Depends(utilizador_atual)):
 
 @router.delete("/reservas/{reserva_id}")
 def cancelar_reserva(reserva_id: int, utilizador=Depends(utilizador_atual)):
+    """Cada pessoa cancela as suas reservas; o gestor e o administrador cancelam qualquer uma."""
     with engine.begin() as bd:
         alterada = bd.execute(text("""
             UPDATE reservas SET estado = 'cancelada', cancelado_em = now()
             WHERE id = :id AND estado = 'confirmada'
-              AND (utilizador_id = :uid OR :perfil = 'administrador')
+              AND (utilizador_id = :uid OR :perfil IN ('gestor', 'administrador'))
             RETURNING id
         """), {"id": reserva_id, "uid": utilizador["id"],
                "perfil": utilizador["perfil"]}).scalar()
