@@ -78,7 +78,7 @@ def criar_reserva(dados: NovaReserva, response: Response,
                    "chave": idempotency_key}).scalar()
     except DBAPIError as erro:
         codigo = getattr(erro.orig, "pgcode", None)
-        if codigo in ("23505", "23P01"):  # chave repetida ou sala ocupada
+        if codigo in ("23505", "23P01", "40P01"):  # chave repetida, sala ocupada ou deadlock
             # Se esta chave já criou uma reserva DESTE utilizador, é o mesmo pedido
             # repetido (por exemplo, depois de uma falha de rede): devolve-a, sem duplicar.
             existente = consultar(
