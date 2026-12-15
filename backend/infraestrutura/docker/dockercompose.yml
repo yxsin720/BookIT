@@ -12,9 +12,9 @@ x-api-base: &api-base
   restart: on-failure
   expose:
     - "8000"
+  # Sem "db" aqui: depois de um failover, arrancar a API não pode voltar a ligar a primária antiga.
+  # A API liga-se à base de dados que aceitar escritas (ver DATABASE_URL).
   depends_on:
-    db:
-      condition: service_healthy
     redis:
       condition: service_healthy
   healthcheck:
@@ -42,6 +42,8 @@ services:
     image: postgres:16-alpine
     container_name: bookit-db
     restart: unless-stopped
+    # Se a réplica já foi promovida, este db antigo recusa arrancar (evita split-brain).
+    entrypoint: ["/bin/sh", "/opt/bookit/db-entrypoint.sh"]
     # Primário: escreve WAL suficiente para alimentar a réplica.
     command:
       - postgres
@@ -65,8 +67,10 @@ services:
     volumes:
       - bookit-db-data:/var/lib/postgresql/data
       - ../../db/BookIT.sql:/docker-entrypoint-initdb.d/01-bookit.sql:ro
-      - ./db/00-replicacao.sh:/docker-entrypoint-initdb.d/00-replicacao.sh:ro
+      - ./db/00-replicacao.sh:/opt/bookit/00-replicacao.sh:ro   # copiado pelo db-entrypoint.sh
       - ./db/pg_hba.conf:/etc/bookit/pg_hba.conf:ro
+      - ./db/db-entrypoint.sh:/opt/bookit/db-entrypoint.sh:ro
+      - bookit-failover:/failover:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -101,6 +105,24 @@ services:
       timeout: 5s
       retries: 5
 
+  # Vigia: se o db não responder 3 vezes seguidas, promove a réplica a primária.
+  failover:
+    image: postgres:16-alpine
+    container_name: bookit-failover
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/opt/bookit/failover.sh"]
+    environment:
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      LIMITE_FALHAS: "3"
+    volumes:
+      - ./db/failover.sh:/opt/bookit/failover.sh:ro
+      - bookit-failover:/failover
+    depends_on:
+      db-replica:
+        condition: service_started
+
   redis:
     image: redis:7-alpine
     container_name: bookit-redis
@@ -122,7 +144,7 @@ services:
     container_name: bookit-api-1
     environment:
       INSTANCIA: api-1
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@/${POSTGRES_DB}?host=db:5432&host=db-replica:5432&target_session_attrs=read-write"
       REDIS_URL: redis://redis:6379/0
       DATABASE_REPLICA_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db-replica:5432/${POSTGRES_DB}
       IA_URLS: http://ia-1:8001,http://ia-2:8001
@@ -135,7 +157,7 @@ services:
     container_name: bookit-api-2
     environment:
       INSTANCIA: api-2
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@/${POSTGRES_DB}?host=db:5432&host=db-replica:5432&target_session_attrs=read-write"
       REDIS_URL: redis://redis:6379/0
       DATABASE_REPLICA_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db-replica:5432/${POSTGRES_DB}
       IA_URLS: http://ia-1:8001,http://ia-2:8001
@@ -195,3 +217,4 @@ volumes:
   bookit-db-data:
   bookit-db-replica-data:
   bookit-redis-data:
+  bookit-failover:
