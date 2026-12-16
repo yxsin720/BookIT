@@ -13,6 +13,7 @@ from app.config import (CONTROLO_TOKEN, CONTROLO_URL, DATABASE_REPLICA_URL,
 from app.database import consultar
 from app.services.seguranca import ler_token
 from app.services.sessao import esquema
+from app.services.auditoria import registar
 
 router = APIRouter(prefix="/api", tags=["estado do sistema"])
 
@@ -121,6 +122,7 @@ def controlar_servico(servico: str, acao: str, fundo: BackgroundTasks,
     """Para, arranca ou reinicia um serviço."""
     if acao not in ACOES:
         raise HTTPException(400, "Ação inválida (use parar, arrancar ou reiniciar)")
+    registar("contentor_" + acao, utilizador_id=utilizador["id"], detalhe={"servico": servico})
     caminho = f"/acao/{servico}/{acao}"
     if servico == INSTANCIA:
         # Esta API está a parar-se a si própria: responde primeiro e só depois executa,
