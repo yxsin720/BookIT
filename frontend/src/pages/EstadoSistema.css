@@ -11,21 +11,46 @@
 .es-banner.erro { background: var(--vermelho-claro, #fde2e0); color: #991b1b; }
 
 /* Mapa */
-.es-mapa-card { padding: 16px; margin-bottom: 0; }
-.es-mapa { display: block; width: 100%; height: auto; max-height: 420px; }
+.es-mapa-card { padding: 20px 24px 24px; margin-bottom: 0; }
+.es-mapa-rolar { overflow-x: auto; }
+.es-mapa { display: block; width: 100%; min-width: 760px; height: auto; }
 
-.es-linha { fill: none; stroke: #b6bbc3; stroke-width: 1.6; }
-.es-linha.tracejada { stroke-dasharray: 5 5; }
-.es-linha.fora { stroke: #e8392f; stroke-dasharray: 4 4; opacity: 0.5; }
+.es-legenda { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; margin-bottom: 16px; font-size: 13px; color: var(--texto-suave, #5c574f); }
+.es-legenda > span { display: flex; align-items: center; gap: 6px; }
+.es-legenda > .es-legenda-estados { margin-left: auto; gap: 14px; }
+.es-ponto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.es-ponto.ok { background: var(--ok, #2f6b3a); }
+.es-ponto.arrancar { background: var(--aviso, #8a5a12); }
+.es-ponto.parado { background: var(--vermelho-hover, #b31d16); }
+.es-mapa-nota { margin: 12px 0 0; font-size: 13px; color: var(--texto-suave, #5c574f); }
 
-.es-no rect { fill: #fff; stroke: #16a34a; stroke-width: 2; }
+/* Linhas: o tipo diz o que significam */
+.es-linha { fill: none; stroke: #8c8478; stroke-width: 1.8; }
+.es-linha.semUso { stroke: var(--vermelho, #d7261e); stroke-width: 2; stroke-dasharray: 6 5; }
+.es-linha.replicacao { stroke: var(--marca, #141414); stroke-width: 2.5; }
+.es-linha.vigia { stroke: var(--aviso, #8a5a12); stroke-width: 2; stroke-dasharray: 2 5; }
+.es-linha.fora { stroke: var(--vermelho, #d7261e); stroke-dasharray: 4 4; opacity: 0.5; }
+
+/* Caixas: a cor da borda diz o estado; o texto também o diz */
+.es-no rect { fill: var(--superficie, #fffdf8); stroke: var(--ok, #2f6b3a); stroke-width: 2; }
+.es-no.responde rect { fill: var(--ok-claro, #e3efdf); }
+.es-no.primaria rect { fill: var(--marca, #141414); stroke: var(--marca, #141414); }
+.es-no.primaria .es-no-nome { fill: var(--superficie, #fffdf8); }
+.es-no.sem-uso rect { stroke: var(--vermelho, #d7261e); stroke-dasharray: none; }
+.es-no.vigia rect { fill: var(--aviso-claro, #f7ead0); stroke: var(--aviso, #8a5a12); stroke-dasharray: 6 4; }
 .es-no.parado rect,
-.es-no.falha rect { fill: var(--vermelho-claro, #fde2e0); stroke: #e8392f; }
-.es-no.arrancar rect { fill: #fef3c7; stroke: #d97706; }
-.es-no.inexistente rect { fill: #f3f4f6; stroke: #9ca3af; stroke-dasharray: 5 4; }
-.es-no text { text-anchor: middle; fill: var(--texto, #111); }
-.es-no-nome { font-size: 15px; font-weight: 700; }
-.es-no-estado { font-size: 11px; fill: var(--texto-suave, #52565c); }
+.es-no.falha rect { fill: var(--vermelho-claro, #fbe4e0); stroke: var(--vermelho, #d7261e); stroke-dasharray: none; }
+.es-no.arrancar rect { fill: var(--aviso-claro, #f7ead0); stroke: var(--aviso, #8a5a12); }
+.es-no.inexistente rect { fill: var(--suave, #efe8da); stroke: #9a9287; stroke-dasharray: 5 4; }
+.es-no-nome { font-size: 16px; font-weight: 700; fill: var(--texto, #141414); }
+.es-no-estado { font-size: 13px; fill: var(--ok, #2f6b3a); }
+.es-no.sem-uso .es-no-estado { fill: #991b1b; }
+.es-no.vigia .es-no-estado { fill: #6b4510; }
+.es-no.parado .es-no-estado,
+.es-no.falha .es-no-estado { fill: #991b1b; }
+.es-no.arrancar .es-no-estado { fill: #6b4510; }
+.es-no.inexistente .es-no-estado { fill: var(--texto-suave, #5c574f); }
+.es-no.primaria .es-no-estado { fill: #b8e0b0; }
 
 /* Cartões dos contentores */
 .es-grelha {
