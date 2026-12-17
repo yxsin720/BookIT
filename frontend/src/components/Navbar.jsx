@@ -1,15 +1,14 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 
- const LINKS = [
+const LINKS = [
   { to: '/nova-reserva', texto: 'Nova reserva' },
   { to: '/minhas-reservas', texto: 'Reservas' },
-  { to: '/recursos', texto: 'Salas' },
+  { to: '/recursos', texto: 'Recursos' },
   { to: '/problemas', texto: 'Problemas' },
   { to: '/gestor', texto: 'Painel', perfis: ['gestor', 'administrador'] },
   { to: '/estado', texto: 'Sistema', perfis: ['administrador'] },
   { to: '/utilizadores', texto: 'Utilizadores', perfis: ['administrador'] },
-    { to: '/recursos', texto: 'Recursos' },
 ]
 
 const NOMES_PERFIL = {
