@@ -43,64 +43,82 @@ export default function Registo() {
 
   return (
     <div className="auth">
-      <Link to="/" className="logo">Book<span>IT</span></Link>
-      <h1>Criar conta</h1>
-      <p className="subtitulo">Registe-se para começar a reservar espaços.</p>
+      {/* Lado escuro: marca e o que se ganha ao criar conta */}
+      <aside className="auth-lado">
+        <Link to="/" className="logo">Book<span>IT</span></Link>
+        <div>
+          <h2>Comece a reservar em menos de um minuto.</h2>
+          <ul>
+            <li>Diga o que precisa, nós procuramos a sala</li>
+            <li>Veja o porquê de cada sugestão</li>
+            <li>Cancele quando quiser</li>
+          </ul>
+        </div>
+        <Link to="/" className="auth-voltar">← Voltar ao início</Link>
+      </aside>
 
-      <form onSubmit={submeter}>
-        <label>
-          Nome
-          <input
-            type="text"
-            required
-            value={form.nome}
-            onChange={e => mudar('nome', e.target.value)}
-          />
-        </label>
+      <main className="auth-conteudo">
+        <h1>Criar conta</h1>
+        <p className="subtitulo">Só precisa do nome, do email e de uma palavra-passe.</p>
 
-        <label>
-          Email
-          <input
-            type="email"
-            required
-            value={form.email}
-            onChange={e => mudar('email', e.target.value)}
-          />
-        </label>
+        <form onSubmit={submeter}>
+          <label>
+            Nome
+            <input
+              type="text"
+              required
+              autoComplete="name"
+              value={form.nome}
+              onChange={e => mudar('nome', e.target.value)}
+            />
+          </label>
 
-        <label>
-          Palavra-passe
-          <input
-            type="password"
-            required
-            value={form.password}
-            onChange={e => mudar('password', e.target.value)}
-          />
-        </label>
+          <label>
+            Email
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="nome@exemplo.pt"
+              value={form.email}
+              onChange={e => mudar('email', e.target.value)}
+            />
+          </label>
 
-        <label>
-          Confirmar palavra-passe
-          <input
-            type="password"
-            required
-            value={form.confirmar}
-            onChange={e => mudar('confirmar', e.target.value)}
-          />
-        </label>
+          <label>
+            Palavra-passe
+            <input
+              type="password"
+              required
+              autoComplete="new-password"
+              value={form.password}
+              onChange={e => mudar('password', e.target.value)}
+            />
+            <small className="ajuda">Pelo menos 6 caracteres.</small>
+          </label>
 
-        {erro && <p role="alert">{erro}</p>}
+          <label>
+            Confirmar palavra-passe
+            <input
+              type="password"
+              required
+              autoComplete="new-password"
+              value={form.confirmar}
+              onChange={e => mudar('confirmar', e.target.value)}
+            />
+          </label>
 
-        <button type="submit" disabled={aCriar}>
-          {aCriar ? 'A criar conta…' : 'Criar conta'}
-        </button>
-      </form>
+          {erro && <p role="alert">{erro}</p>}
 
-      <p className="auth-rodape">
-        Já tem conta? <Link to="/login">Entrar</Link>
-      </p>
-      <p className="auth-rodape">
-        <Link to="/">← Voltar ao início</Link>
-      </p>
+          <button type="submit" className="vermelho" disabled={aCriar}>
+            {aCriar ? 'A criar conta…' : 'Criar conta'}
+          </button>
+        </form>
+
+        <p className="auth-rodape">
+          Já tem conta? <Link to="/login">Entrar</Link>
+        </p>
+      </main>
     </div>
   )
 }

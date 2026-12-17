@@ -27,3 +27,6 @@ export async function criarReserva(opcao, pedido, origem = 'ia') {
 export async function cancelarReserva(id) {
   return paraEcra(await api(`/reservas/${id}`, { metodo: 'DELETE' }))
 }
+
+// Gestor e administrador: as reservas de todos os utilizadores (tabela do Painel)
+export const pedirTodasReservas = () => api('/reservas/todas?limite=500')

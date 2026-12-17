@@ -1,15 +1,7 @@
-import { utilizadoresFalsos } from '../data/utilizadoresFalsos'
+import { api } from './api'
 
-let utilizadores = [...utilizadoresFalsos]
+// Só para o administrador
+export const pedirUtilizadores = () => api('/utilizadores')
 
-const esperar = ms => new Promise(resolve => setTimeout(resolve, ms))
-
-export async function pedirUtilizadores() {
-  await esperar(300)
-  return utilizadores
-}
-
-export async function alterarPerfil(id, perfil) {
-  await esperar(300)
-  utilizadores = utilizadores.map(u => (u.id === id ? { ...u, perfil } : u))
-}
+// dados: { perfil } e/ou { ativo }
+export const alterarUtilizador = (id, dados) => api(`/utilizadores/${id}`, { metodo: 'PATCH', corpo: dados })

@@ -11,6 +11,7 @@ import MinhasReservas from './pages/MinhasReservas.jsx'
 import Recursos from './pages/Recursos.jsx'
 import Problemas from './pages/Problemas.jsx'
 import PainelGestor from './pages/PainelGestor.jsx'
+import EstadoSistema from './pages/EstadoSistema.jsx'
 import Utilizadores from './pages/Utilizadores.jsx'
 
 export default function App() {
@@ -36,7 +37,9 @@ export default function App() {
           <Route path="gestor" element={<PainelGestor />} />
         </Route>
 
+        {/* Só o administrador: utilizadores e estado do sistema (parar e arrancar contentores) */}
         <Route element={<RotaProtegida perfis={['administrador']} />}>
+          <Route path="estado" element={<EstadoSistema />} />
           <Route path="utilizadores" element={<Utilizadores />} />
         </Route>
 

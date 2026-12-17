@@ -49,7 +49,8 @@ export async function pedirOpcoes(pedido) {
         capacidade: recurso?.capacidade,
         equipamentos: recurso?.equipamentos ?? [],
         score: pontuacao(o.custo),
-        motivos: motivos(pedido, recurso),
+        // A IA explica cada opção; se a resposta veio da alternativa (IA em baixo), o ecrã calcula-os
+        motivos: o.motivos?.length ? o.motivos : motivos(pedido, recurso),
       }
     }),
   }

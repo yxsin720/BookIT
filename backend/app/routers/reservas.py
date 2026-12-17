@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -8,20 +10,59 @@ from app.services.sessao import utilizador_atual
 
 router = APIRouter(prefix="/api", tags=["reservas"])
 
+# reatribuida_de e motivo: se a IA mudou esta reserva de sala, diz de que sala veio e porquê
 SELECT_RESERVA = """
     SELECT r.id, r.recurso_id, s.nome AS recurso_nome, t.nome AS tipo, r.n_pessoas, r.estado,
            to_char(lower(r.periodo) AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD"T"HH24:MI') AS inicio,
-           to_char(upper(r.periodo) AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD"T"HH24:MI') AS fim
+           to_char(upper(r.periodo) AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD"T"HH24:MI') AS fim,
+           sala_antiga.nome AS reatribuida_de, i.motivo
     FROM reservas r
     JOIN recursos s ON s.id = r.recurso_id
     JOIN tipos_recurso t ON t.id = s.tipo_id
+    LEFT JOIN reatribuicoes ra ON ra.reserva_nova_id = r.id
+    LEFT JOIN reservas antiga ON antiga.id = ra.reserva_antiga_id
+    LEFT JOIN recursos sala_antiga ON sala_antiga.id = antiga.recurso_id
+    LEFT JOIN indisponibilidades i ON i.id = ra.indisponibilidade_id
 """
+
+
+def validar_periodo(dados: NovaReserva):
+    """Recusa reservas com datas impossíveis, no passado ou fora do horário da sala."""
+    try:
+        inicio = datetime.fromisoformat(dados.inicio)
+        fim = datetime.fromisoformat(dados.fim)
+    except ValueError:
+        raise HTTPException(400, "Data ou hora inválida")
+    if fim <= inicio:
+        raise HTTPException(400, "A hora de fim tem de ser depois da hora de início")
+    if fim.date() != inicio.date():
+        raise HTTPException(400, "A reserva tem de começar e acabar no mesmo dia")
+
+    # Hora atual de Lisboa (vem da BD) e horário da sala nesse dia da semana
+    # (na BD: 0 = domingo ... 6 = sábado; em Python: 0 = segunda ... 6 = domingo)
+    linha = consultar("""
+        SELECT (now() AT TIME ZONE 'Europe/Lisbon') AS agora,
+               (SELECT abertura FROM horario_funcionamento
+                WHERE recurso_id = :rid AND dia_semana = :dia) AS abertura,
+               (SELECT fecho FROM horario_funcionamento
+                WHERE recurso_id = :rid AND dia_semana = :dia) AS fecho
+    """, rid=dados.recurso_id, dia=(inicio.weekday() + 1) % 7)[0]
+
+    if inicio < linha["agora"]:
+        raise HTTPException(400, "Não é possível reservar no passado")
+    if linha["abertura"] is None:
+        raise HTTPException(400, "Este recurso está fechado nesse dia")
+    if inicio.time() < linha["abertura"] or fim.time() > linha["fecho"]:
+        raise HTTPException(
+            400, f"Fora do horário: este recurso abre às {linha['abertura']:%H:%M} "
+                 f"e fecha às {linha['fecho']:%H:%M}")
 
 
 @router.post("/reservas", status_code=201)
 def criar_reserva(dados: NovaReserva, response: Response,
                   idempotency_key: str = Header(),
                   utilizador=Depends(utilizador_atual)):
+    validar_periodo(dados)
     try:
         with engine.begin() as bd:  # uma transação: ou grava tudo, ou nada
             reserva_id = bd.execute(text("""
@@ -63,11 +104,12 @@ def minhas_reservas(utilizador=Depends(utilizador_atual)):
 
 @router.delete("/reservas/{reserva_id}")
 def cancelar_reserva(reserva_id: int, utilizador=Depends(utilizador_atual)):
+    """Cada pessoa cancela as suas reservas; o gestor e o administrador cancelam qualquer uma."""
     with engine.begin() as bd:
         alterada = bd.execute(text("""
             UPDATE reservas SET estado = 'cancelada', cancelado_em = now()
             WHERE id = :id AND estado = 'confirmada'
-              AND (utilizador_id = :uid OR :perfil = 'administrador')
+              AND (utilizador_id = :uid OR :perfil IN ('gestor', 'administrador'))
             RETURNING id
         """), {"id": reserva_id, "uid": utilizador["id"],
                "perfil": utilizador["perfil"]}).scalar()

@@ -1,8 +1,4 @@
-import { painelFalso } from '../data/painelFalso'
+import { api } from './api'
 
-const esperar = ms => new Promise(resolve => setTimeout(resolve, ms))
-
-export async function pedirPainel() {
-  await esperar(300)
-  return painelFalso
-}
+// Números, salas indisponíveis e reservas mudadas de sala pela IA (só gestor e administrador)
+export const pedirPainel = () => api('/painel')

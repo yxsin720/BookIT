@@ -60,3 +60,48 @@ def custo_total(valor, pedido, recursos_por_id, reservas):
             + PESOS["edificio"] * custo_edificio(pedido, recurso)
             + PESOS["desperdicio"] * custo_desperdicio(pedido, recurso)
             + PESOS["uso"] * custo_uso(recurso, inicio, reservas))
+
+
+def horas_em_texto(h):
+    """1.5 -> "1 h 30"; 2.0 -> "2 h"."""
+    inteiras, minutos = int(h), round((h - int(h)) * 60)
+    return f"{inteiras} h {minutos:02d}" if minutos else f"{inteiras} h"
+
+
+def explicar(valor, pedido, recursos_por_id, reservas):
+    """Os motivos de uma opção, em linguagem simples, a partir das mesmas parcelas do custo.
+
+    Assim a explicação nunca contradiz a nota: cada frase corresponde a uma parcela.
+    """
+    recurso_id, inicio = valor
+    recurso = recursos_por_id[recurso_id]
+    fim = inicio + timedelta(minutes=pedido["duracao_min"])
+    motivos = []
+
+    periodo = pedido.get("periodo", "qualquer")
+    if periodo in PERIODOS:
+        nome = "manhã" if periodo == "manha" else "tarde"
+        fora = custo_periodo(pedido, inicio, fim)
+        motivos.append(f"Dentro do período pedido ({nome})" if fora == 0
+                       else f"Fora do período pedido ({nome}) em {horas_em_texto(fora)}")
+
+    if pedido.get("edificio"):
+        motivos.append(f"No edifício preferido ({recurso['edificio']})"
+                       if custo_edificio(pedido, recurso) == 0
+                       else f"Noutro edifício ({recurso['edificio']})")
+
+    sobra = recurso["capacidade"] - pedido["n_pessoas"]
+    if sobra == 0:
+        motivos.append("Lotação exata")
+    elif custo_desperdicio(pedido, recurso) <= 0.34:
+        motivos.append(f"Capacidade adequada ({sobra} lugares livres)")
+    else:
+        motivos.append(f"Sala maior do que o necessário ({sobra} lugares livres)")
+
+    if pedido.get("equipamentos"):
+        motivos.append("Tem o equipamento pedido: " + ", ".join(pedido["equipamentos"]))
+
+    usos = custo_uso(recurso, inicio, reservas)
+    motivos.append("Sala sem outras reservas nesse dia" if usos == 0
+                   else f"A sala já tem {usos} reserva(s) nesse dia")
+    return motivos

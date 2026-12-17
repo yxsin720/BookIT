@@ -15,7 +15,7 @@ const PERIODOS = [
   { valor: 'qualquer', nome: 'Qualquer' },
 ]
 
-// MUDOU 1: tipos que não aparecem aqui (continuam na página Recursos)
+// Tipos que não aparecem aqui (continuam na página Recursos)
 const TIPOS_OCULTOS = ['equipamento']
 
 const PEDIDO_INICIAL = {
@@ -37,6 +37,24 @@ const somarDias = (d, dias) => {
   return nova
 }
 const curto = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+const fimDeSemana = iso => [0, 6].includes(new Date(`${iso}T12:00:00`).getDay())
+
+// Verifica o pedido antes de o enviar. Devolve a mensagem de erro, ou '' se estiver tudo bem.
+function validar(pedido, hojeTexto) {
+  const { data_inicio: inicio, data_fim: fim } = pedido
+  if (!inicio) return 'Escolha a data inicial.'
+  if (inicio < hojeTexto) return 'A data inicial já passou.'
+  if (fim && fim < inicio) return 'A data final não pode ser antes da data inicial.'
+
+  // As salas só abrem de segunda a sexta: tem de haver pelo menos um dia útil
+  let dia = new Date(`${inicio}T12:00:00`)
+  const ultimo = fim || inicio
+  while (formatar(dia) <= ultimo) {
+    if (!fimDeSemana(formatar(dia))) return ''
+    dia = somarDias(dia, 1)
+  }
+  return 'As salas estão fechadas ao fim de semana. Escolha pelo menos um dia útil.'
+}
 
 // Fila de botões onde só um fica escolhido
 function Chips({ opcoes, valor, aoEscolher }) {
@@ -61,10 +79,11 @@ export default function NovaReserva() {
   const navigate = useNavigate()
   const { state } = useLocation()
   // "Reservar" na página Recursos já traz o tipo escolhido
-  // MUDOU 2: se vier um tipo escondido (equipamento), começa em "sala"
+  // Se vier um tipo escondido (equipamento), começa em "sala"
   const tipoInicial = TIPOS_OCULTOS.includes(state?.tipo) ? 'sala' : (state?.tipo ?? 'sala')
   const [pedido, setPedido] = useState(() => ({ ...PEDIDO_INICIAL, tipo: tipoInicial }))
   const [recursos, setRecursos] = useState([])
+  const [erro, setErro] = useState('')
 
   // As opções do formulário vêm dos recursos que existem mesmo na base de dados
   useEffect(() => {
@@ -73,7 +92,7 @@ export default function NovaReserva() {
 
   const ativos = recursos.filter(r => r.ativo)
   const unicos = lista => [...new Set(lista)].sort()
-  // MUDOU 3: não mostra os tipos escondidos
+  // Não mostra os tipos escondidos
   const TIPOS = unicos([
     ...ativos.map(r => r.tipo).filter(t => !TIPOS_OCULTOS.includes(t)),
     pedido.tipo,
@@ -88,7 +107,10 @@ export default function NovaReserva() {
     ...unicos(doTipo.map(r => r.edificio).filter(Boolean)).map(e => ({ valor: e, nome: nomeEdificio(e) })),
   ]
 
-  const mudar = (campo, valor) => setPedido(p => ({ ...p, [campo]: valor }))
+  const mudar = (campo, valor) => {
+    setErro('')
+    setPedido(p => ({ ...p, [campo]: valor }))
+  }
 
   const alternar = nome => {
     const jaEscolhido = pedido.equipamentos.includes(nome)
@@ -98,16 +120,25 @@ export default function NovaReserva() {
     mudar('equipamentos', novaLista)
   }
 
-  const limpar = () => setPedido({ ...PEDIDO_INICIAL, tipo: 'sala' })
-
-  const procurar = e => {
-    e.preventDefault()
-    navigate('/opcoes', { state: { pedido } })
-  }
-
   // atalhos de data
   const hoje = new Date()
   const hojeTexto = formatar(hoje)
+
+  const limpar = () => {
+    setErro('')
+    setPedido({ ...PEDIDO_INICIAL, tipo: 'sala' })
+  }
+
+  const procurar = e => {
+    e.preventDefault()
+    const mensagem = validar(pedido, hojeTexto)
+    if (mensagem) {
+      setErro(mensagem)
+      return
+    }
+    navigate('/opcoes', { state: { pedido } })
+  }
+
   const ATALHOS = [
     { nome: 'Hoje', inicio: hojeTexto, fim: hojeTexto },
     { nome: 'Amanhã', inicio: formatar(somarDias(hoje, 1)), fim: formatar(somarDias(hoje, 1)) },
@@ -185,7 +216,10 @@ export default function NovaReserva() {
                         key={a.nome}
                         className={ativo ? 'chip ativo' : 'chip'}
                         aria-pressed={ativo}
-                        onClick={() => setPedido(p => ({ ...p, data_inicio: a.inicio, data_fim: a.fim }))}
+                        onClick={() => {
+                          setErro('')
+                          setPedido(p => ({ ...p, data_inicio: a.inicio, data_fim: a.fim }))
+                        }}
                       >
                         {a.nome}
                       </button>
@@ -206,13 +240,14 @@ export default function NovaReserva() {
                   />
                 </label>
                 <label>
-                  Data final (janela de pesquisa)
+                  Até (opcional)
                   <input
                     type="date"
                     min={pedido.data_inicio || hojeTexto}
                     value={pedido.data_fim}
                     onChange={e => mudar('data_fim', e.target.value)}
                   />
+                  <small className="ajuda">Para procurar em vários dias.</small>
                 </label>
               </div>
 
@@ -282,7 +317,8 @@ export default function NovaReserva() {
                 <dd>{pedido.equipamentos.length ? pedido.equipamentos.map(maiuscula).join(', ') : 'Nenhum'}</dd>
               </div>
             </dl>
-            <button type="submit">Procurar melhores opções</button>
+            {erro && <p role="alert" className="resumo-erro">{erro}</p>}
+            <button type="submit" className="vermelho">Procurar melhores opções</button>
             <button type="button" className="secundario" onClick={limpar}>Limpar</button>
           </aside>
         </div>

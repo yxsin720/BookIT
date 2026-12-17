@@ -13,7 +13,8 @@ def todas_as_reservas(
     data: str | None = Query(None, description="só reservas desse dia, ex.: 2026-12-22"),
     limite: int = Query(100, ge=1, le=500),
     deslocamento: int = Query(0, ge=0),
-    admin=Depends(exigir_perfil("administrador")),
+    # O gestor e o administrador veem as reservas de todos (tabela do Painel)
+    admin=Depends(exigir_perfil("gestor", "administrador")),
 ):
     """Todas as reservas do sistema (de todos os utilizadores), com filtros opcionais."""
     condicoes, parametros = [], {"limite": limite, "desl": deslocamento}
