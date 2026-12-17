@@ -13,6 +13,7 @@ import Problemas from './pages/Problemas.jsx'
 import PainelGestor from './pages/PainelGestor.jsx'
 import EstadoSistema from './pages/EstadoSistema.jsx'
 import Utilizadores from './pages/Utilizadores.jsx'
+import Auditoria from './pages/Auditoria.jsx'
 
 export default function App() {
   return (
@@ -37,10 +38,11 @@ export default function App() {
           <Route path="gestor" element={<PainelGestor />} />
         </Route>
 
-        {/* Só o administrador: utilizadores e estado do sistema (parar e arrancar contentores) */}
+        {/* Só o administrador: utilizadores, estado do sistema e registo de auditoria */}
         <Route element={<RotaProtegida perfis={['administrador']} />}>
           <Route path="estado" element={<EstadoSistema />} />
           <Route path="utilizadores" element={<Utilizadores />} />
+          <Route path="auditoria" element={<Auditoria />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

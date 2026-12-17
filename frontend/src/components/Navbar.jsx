@@ -9,6 +9,7 @@ const LINKS = [
   { to: '/gestor', texto: 'Painel', perfis: ['gestor', 'administrador'] },
   { to: '/estado', texto: 'Sistema', perfis: ['administrador'] },
   { to: '/utilizadores', texto: 'Utilizadores', perfis: ['administrador'] },
+  { to: '/auditoria', texto: 'Auditoria', perfis: ['administrador'] },
 ]
 
 const NOMES_PERFIL = {
