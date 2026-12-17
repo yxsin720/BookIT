@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
@@ -10,6 +11,8 @@ from app.services.auditoria import registar
 from app.services.sessao import utilizador_atual
 
 router = APIRouter(prefix="/api", tags=["reservas"])
+
+log = logging.getLogger("reservas")
 
 # reatribuida_de e motivo: se a IA mudou esta reserva de sala, diz de que sala veio e porquê
 SELECT_RESERVA = """
@@ -93,7 +96,12 @@ def criar_reserva(dados: NovaReserva, response: Response,
             raise HTTPException(409, "A sala já está reservada nesse horário")
         if codigo == "P0001":  # trigger da BD: sala inativa, indisponível ou sem capacidade
             raise HTTPException(400, str(erro.orig).split("\n")[0])
-        raise
+        if codigo == "42703":  # coluna em falta: esquema da BD desatualizado
+            log.error("criar_reserva: coluna em falta na BD (SQLSTATE=%s)", codigo)
+            raise HTTPException(500, "Esquema da base de dados desatualizado")
+        # Erro de BD inesperado: registar o SQLSTATE em vez de devolver um 500 sem rasto.
+        log.exception("criar_reserva: erro de BD inesperado (SQLSTATE=%s)", codigo)
+        raise HTTPException(500, "Erro ao gravar a reserva")
     registar("reserva_criada", utilizador_id=utilizador["id"],
              detalhe={"reserva_id": reserva_id})
     return consultar(SELECT_RESERVA + " WHERE r.id = :id", id=reserva_id)[0]
