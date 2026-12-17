@@ -12,10 +12,11 @@ UTILIZADORES = [
 ]
 
 # (nome, edifício, capacidade, equipamentos, abertura, fecho) - as mesmas salas da IA
+# A capacidade é o máximo de lugares; a IA prefere as salas onde sobram menos lugares vazios
 SALAS = [
-    ("Sala 1.01", "A", 8, ["projetor", "quadro"], "08:00", "20:00"),
+    ("Sala 1.01", "A", 20, ["projetor", "quadro"], "08:00", "20:00"),
     ("Sala 1.02", "A", 30, ["projetor"], "08:00", "20:00"),
-    ("Sala 2.05", "B", 6, ["quadro"], "09:00", "18:00"),
+    ("Sala 2.05", "B", 15, ["quadro"], "09:00", "18:00"),
     ("Sala 0.10", "Biblioteca", 10, ["projetor", "videoconferência"], "08:00", "22:00"),
 ]
 
@@ -38,7 +39,7 @@ def main():
                 INSERT INTO recursos (tipo_id, nome, localizacao, capacidade)
                 VALUES ((SELECT id FROM tipos_recurso WHERE nome = 'sala'),
                         :nome, :edificio, :capacidade)
-                ON CONFLICT (nome) DO UPDATE SET nome = EXCLUDED.nome
+                ON CONFLICT (nome) DO UPDATE SET capacidade = EXCLUDED.capacidade
                 RETURNING id
             """), {"nome": nome, "edificio": edificio, "capacidade": capacidade}).scalar()
 

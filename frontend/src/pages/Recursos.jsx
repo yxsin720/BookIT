@@ -1,9 +1,23 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { pedirRecursos } from '../services/recursosService'
-import { maiuscula, NOMES_TIPO, nomeEdificio } from '../utils/recursos'
+import { FOTOS, maiuscula, NOMES_TIPO, nomeEdificio } from '../utils/recursos'
 
 const unicos = lista => [...new Set(lista)].filter(Boolean).sort()
+
+// Ícone de ficha, para o material e para salas ainda sem fotografia
+function IconeMaterial() {
+  return (
+    <div className="recurso-foto sem-foto" aria-hidden="true">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+        strokeLinecap="round" strokeLinejoin="round">
+        <path d="M9 2v5M15 2v5" />
+        <path d="M6 7h12v4a6 6 0 0 1-12 0z" />
+        <path d="M12 17v5" />
+      </svg>
+    </div>
+  )
+}
 
 // Uma fila de botões de filtro (só um fica escolhido)
 function Filtro({ rotulo, opcoes, valor, aoEscolher }) {
@@ -90,6 +104,11 @@ export default function Recursos() {
             const material = r.tipo === 'equipamento'
             return (
               <article key={r.id} className={`espaco recurso ${disponivel ? '' : 'indisponivel'}`}>
+                {FOTOS[r.nome] ? (
+                  <img className="recurso-foto" src={FOTOS[r.nome]} alt={`Fotografia da ${r.nome}`} loading="lazy" />
+                ) : (
+                  <IconeMaterial />
+                )}
                 <div className="espaco-corpo">
                   <b>{r.nome}</b>
                   <span className="recurso-meta">

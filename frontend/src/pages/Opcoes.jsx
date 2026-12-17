@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { pedirOpcoes } from '../services/opcoesService'
 import { criarReserva } from '../services/reservasService'
 import { formatarHora } from '../utils/datas'
-import { maiuscula } from '../utils/recursos'
+import { FOTOS, maiuscula } from '../utils/recursos'
 
 function resumirPedido(p) {
   const partes = [
@@ -97,7 +97,7 @@ export default function Opcoes() {
           )}
 
           {resultado.opcoes.length > 0 && (
-            <ol className="lista-opcoes">
+            <ol className="lista-opcoes com-fotos">
               {resultado.opcoes.map((o, i) => (
                 <li key={`${o.recurso_id}-${o.inicio}`} className={i === 0 ? 'primeira' : ''}>
                   <div className="op-quando">
@@ -105,6 +105,13 @@ export default function Opcoes() {
                     <b>{diaMes(o.inicio)}</b>
                     <span>{formatarHora(o.inicio)}–{formatarHora(o.fim)}</span>
                   </div>
+
+                  {/* Foto pequena da sala (vazia se a sala ainda não tem fotografia) */}
+                  {FOTOS[o.nome] ? (
+                    <img className="op-foto" src={FOTOS[o.nome]} alt="" loading="lazy" />
+                  ) : (
+                    <div className="op-foto" aria-hidden="true" />
+                  )}
 
                   <div className="op-sala">
                     {i === 0 && <small className="op-recomendada">Recomendada</small>}

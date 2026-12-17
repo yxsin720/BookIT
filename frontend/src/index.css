@@ -812,3 +812,33 @@ button.ordenar:hover { background: none; color: var(--texto); }
 button.link-pequeno.perigo { color: var(--vermelho); }
 .paginacao { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 14px; color: var(--texto-suave); font-size: 14px; }
 .paginacao button { padding: 8px 14px; font-size: 14px; }
+
+/* Recursos: fotografia no topo de cada sala (e ícone para o material) */
+.recurso-foto {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--suave);
+  border-bottom: 1px solid var(--borda);
+}
+.recurso-foto.sem-foto {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--texto-suave);
+}
+
+/* Opções da IA: foto pequena da sala entre a data e o nome */
+.lista-opcoes.com-fotos li { grid-template-columns: 96px 120px minmax(0, 1fr) 70px auto; }
+.op-foto { display: block; width: 120px; height: 80px; border-radius: 8px; object-fit: cover; background: var(--suave); }
+@media (max-width: 700px) {
+  .lista-opcoes.com-fotos li { grid-template-columns: 80px minmax(0, 1fr); }
+  .op-foto { display: none; }
+}
+
+/* As minhas reservas: foto pequena da sala (a lista tem uma coluna a mais, a do estado) */
+.lista-reservas.com-fotos li { grid-template-columns: 96px 120px minmax(0, 1fr) auto 200px; }
+@media (max-width: 700px) {
+  .lista-reservas.com-fotos li { grid-template-columns: 80px minmax(0, 1fr); }
+}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { pedirReservas, cancelarReserva } from '../services/reservasService'
 import { formatarHora } from '../utils/datas'
+import { FOTOS } from '../utils/recursos'
 
 const ABAS = [
   { valor: 'proximas', nome: 'Próximas' },
@@ -98,7 +99,7 @@ export default function MinhasReservas() {
               {aba === 'proximas' && <Link to="/nova-reserva" className="botao vermelho">Fazer uma reserva</Link>}
             </div>
           ) : (
-            <ol className="lista-opcoes lista-reservas">
+            <ol className="lista-opcoes lista-reservas com-fotos">
               {visiveis.map(r => (
                 <li key={r.id} className={r.estado === 'cancelada' ? 'apagada' : ''}>
                   <div className="op-quando">
@@ -106,6 +107,13 @@ export default function MinhasReservas() {
                     <b>{diaMes(r.inicio)}</b>
                     <span>{formatarHora(r.inicio)}–{formatarHora(r.fim)}</span>
                   </div>
+
+                  {/* Foto pequena da sala (vazia se a sala ainda não tem fotografia) */}
+                  {FOTOS[r.nome] ? (
+                    <img className="op-foto" src={FOTOS[r.nome]} alt="" loading="lazy" />
+                  ) : (
+                    <div className="op-foto" aria-hidden="true" />
+                  )}
 
                   <div className="op-sala">
                     <b>{r.nome}</b>
