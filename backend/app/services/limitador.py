@@ -49,9 +49,8 @@ def registar_falha(email):
         return
     try:
         chave = _chave(email)
-        falhas = cliente.incr(chave)
-        if falhas == 1:
-            cliente.expire(chave, JANELA)
+        cliente.incr(chave)
+        cliente.expire(chave, JANELA, nx=True)
     except redis.RedisError:
         pass
 
