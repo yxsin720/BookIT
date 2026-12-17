@@ -6,6 +6,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.database import consultar, engine
 from app.schemas.reservas import NovaReserva
+from app.services.auditoria import registar
 from app.services.sessao import utilizador_atual
 
 router = APIRouter(prefix="/api", tags=["reservas"])
@@ -78,7 +79,7 @@ def criar_reserva(dados: NovaReserva, response: Response,
                    "chave": idempotency_key}).scalar()
     except DBAPIError as erro:
         codigo = getattr(erro.orig, "pgcode", None)
-        if codigo in ("23505", "23P01"):  # chave repetida ou sala ocupada
+        if codigo in ("23505", "23P01", "40P01"):  # chave repetida, sala ocupada ou deadlock
             # Se esta chave já criou uma reserva DESTE utilizador, é o mesmo pedido
             # repetido (por exemplo, depois de uma falha de rede): devolve-a, sem duplicar.
             existente = consultar(
@@ -93,6 +94,8 @@ def criar_reserva(dados: NovaReserva, response: Response,
         if codigo == "P0001":  # trigger da BD: sala inativa, indisponível ou sem capacidade
             raise HTTPException(400, str(erro.orig).split("\n")[0])
         raise
+    registar("reserva_criada", utilizador_id=utilizador["id"],
+             detalhe={"reserva_id": reserva_id})
     return consultar(SELECT_RESERVA + " WHERE r.id = :id", id=reserva_id)[0]
 
 
@@ -115,4 +118,6 @@ def cancelar_reserva(reserva_id: int, utilizador=Depends(utilizador_atual)):
                "perfil": utilizador["perfil"]}).scalar()
     if alterada is None:
         raise HTTPException(404, "Reserva não encontrada ou não é sua")
+    registar("reserva_cancelada", utilizador_id=utilizador["id"],
+             detalhe={"reserva_id": reserva_id})
     return consultar(SELECT_RESERVA + " WHERE r.id = :id", id=reserva_id)[0]
