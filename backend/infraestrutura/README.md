@@ -82,6 +82,31 @@ docker compose -f dockercompose.yml down           # parar (mantém volumes)
 docker compose -f dockercompose.yml down -v        # parar e apagar dados
 ```
 
+## HTTPS: certificado de desenvolvimento
+
+O Nginx serve o site e a API por HTTPS (porta 8443 no host) e precisa de um
+certificado em `nginx/certs/bookit.crt` e `bookit.key`. Esta pasta **não vem no
+git** (está no `.gitignore`), por isso cada pessoa gera o seu **uma vez**:
+
+```powershell
+cd backend/infraestrutura/nginx
+mkdir certs -Force
+docker run --rm -v "${PWD}\certs:/certs" alpine/openssl req -x509 -nodes `
+  -newkey rsa:2048 -days 365 -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" `
+  -keyout /certs/bookit.key -out /certs/bookit.crt -subj "/CN=localhost"
+cd ..\docker
+docker compose -f dockercompose.yml up -d --no-deps --force-recreate nginx
+```
+
+Sem o certificado, o Nginx **não arranca** (nos logs:
+`cannot load certificate "/etc/nginx/certs/bookit.crt"`).
+
+O `-addext "subjectAltName=..."` é **obrigatório**: os browsers modernos ignoram
+o CN e exigem o SAN, senão dão `ERR_CERT_COMMON_NAME_INVALID` e não deixam
+continuar. Mesmo assim, como o certificado é **autoassinado**, o browser mostra
+sempre o aviso «Não seguro» — isso é normal em desenvolvimento: clica em
+**Avançado → Continuar para localhost**. A ligação é HTTPS/TLS na mesma.
+
 ## Detalhes que importam
 
 - **Persistência:** volumes nomeados `bookit-db-data` e `bookit-redis-data`.
