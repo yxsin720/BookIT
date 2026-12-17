@@ -72,8 +72,12 @@ ao estado inicial (primário + réplica a replicar), recria-se o volume:
 O ficheiro chama-se `dockercompose.yml` (**sem hífen**), logo não é um dos
 nomes padrão do Compose — é obrigatório indicar o `-f`.
 
+O Compose lê um ficheiro `.env` nesta pasta (não vem no git). Na primeira vez,
+crie-o a partir do exemplo:
+
 ```powershell
 cd backend/infraestrutura/docker
+Copy-Item .env.exemplo .env
 
 docker compose -f dockercompose.yml up -d          # subir tudo
 docker compose -f dockercompose.yml ps             # ver estado
