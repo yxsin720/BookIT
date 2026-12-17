@@ -11,8 +11,8 @@ const PAPEL = {
   'ia-1': 'Recomenda as salas',
   'ia-2': 'Recomenda as salas',
   db: 'Base de dados principal',
-  'db-replica': 'Réplica (só leitura)',
-  redis: 'Cache (ainda sem uso)',
+  'db-replica': 'Réplica (passa a primária se a db cair)',
+  redis: 'Limite de tentativas de login',
 }
 
 const ROTULO = {
@@ -25,31 +25,43 @@ const ROTULO = {
 
 const ACAO_ROTULO = { parar: 'a parar', arrancar: 'a arrancar', reiniciar: 'a reiniciar' }
 
-// Posição de cada caixa no mapa (largura 150, altura 56)
-const LARGURA = 150
-const ALTURA = 56
+// Posição de cada caixa no mapa (largura 190, altura 70), num quadro de 1120 x 440
+const LARGURA = 190
+const ALTURA = 70
 const POSICAO = {
-  nginx: { x: 20, y: 152 },
-  'api-1': { x: 230, y: 60 },
-  'api-2': { x: 230, y: 190 },
-  redis: { x: 230, y: 310 },
-  'ia-1': { x: 480, y: 10 },
-  'ia-2': { x: 480, y: 90 },
-  db: { x: 480, y: 200 },
-  'db-replica': { x: 480, y: 310 },
+  nginx: { x: 20, y: 185 },
+  'api-1': { x: 300, y: 60 },
+  redis: { x: 300, y: 185 },
+  'api-2': { x: 300, y: 310 },
+  'ia-1': { x: 640, y: 10 },
+  'ia-2': { x: 640, y: 110 },
+  db: { x: 640, y: 230 },
+  'db-replica': { x: 640, y: 350 },
+  failover: { x: 920, y: 290 },
 }
 
+// [de, para, tipo]: pedido, semUso (Redis), replicacao ou vigia
 const LIGACOES = [
-  ['nginx', 'api-1'],
-  ['nginx', 'api-2'],
-  ['api-1', 'ia-1'],
-  ['api-1', 'ia-2'],
-  ['api-2', 'ia-1'],
-  ['api-2', 'ia-2'],
-  ['api-1', 'db'],
-  ['api-2', 'db'],
-  ['db', 'db-replica'],
-  ['api-2', 'redis'],
+  ['nginx', 'api-1', 'pedido'],
+  ['nginx', 'api-2', 'pedido'],
+  ['api-1', 'ia-1', 'pedido'],
+  ['api-1', 'ia-2', 'pedido'],
+  ['api-1', 'db', 'pedido'],
+  ['api-2', 'ia-1', 'pedido'],
+  ['api-2', 'ia-2', 'pedido'],
+  ['api-2', 'db', 'pedido'],
+  ['api-1', 'redis', 'semUso'],
+  ['api-2', 'redis', 'semUso'],
+  ['db', 'db-replica', 'replicacao'],
+  ['failover', 'db', 'vigia'],
+  ['failover', 'db-replica', 'vigia'],
+]
+
+const LEGENDA = [
+  ['pedido', 'pedidos'],
+  ['semUso', 'estado partilhado (Redis)'],
+  ['replicacao', 'replicação'],
+  ['vigia', 'vigia'],
 ]
 
 // Traduz o que o Docker diz para uma das situações de ROTULO
@@ -71,52 +83,97 @@ function formatarBytes(n) {
   return `${(n / 1024).toFixed(1).replace('.', ',')} KB`
 }
 
-function Mapa({ situacoes, respondeu }) {
-  const ponto = (nome, lado) => {
-    const p = POSICAO[nome]
-    return lado === 'dir' ? [p.x + LARGURA, p.y + ALTURA / 2] : [p.x, p.y + ALTURA / 2]
-  }
-
+function Mapa({ situacoes, respondeu, replicaPromovida }) {
+  // Linha entre duas caixas: na mesma coluna, de cima para baixo;
+  // senão, da lateral de uma para a lateral da outra (curva suave).
   const caminho = (de, para) => {
     const a = POSICAO[de]
     const b = POSICAO[para]
-    // na mesma coluna: linha reta de cima para baixo
     if (a.x === b.x) {
+      const [cima, baixo] = a.y < b.y ? [a, b] : [b, a]
       const x = a.x + LARGURA / 2
-      return `M${x},${a.y + ALTURA} L${x},${b.y}`
+      return `M${x},${cima.y + ALTURA} L${x},${baixo.y}`
     }
-    const [x1, y1] = ponto(de, 'dir')
-    const [x2, y2] = ponto(para, 'esq')
+    const [esq, dir] = a.x < b.x ? [a, b] : [b, a]
+    const x1 = esq.x + LARGURA
+    const y1 = esq.y + ALTURA / 2
+    const x2 = dir.x
+    const y2 = dir.y + ALTURA / 2
     const meio = (x1 + x2) / 2
     return `M${x1},${y1} C${meio},${y1} ${meio},${y2} ${x2},${y2}`
   }
 
-  return (
-    <svg className="es-mapa" viewBox="0 0 650 376" role="img"
-      aria-label="Mapa dos serviços do BookIT e do estado de cada um">
-      {LIGACOES.map(([de, para]) => {
-        const fora = situacoes[de] !== 'ok' || situacoes[para] !== 'ok'
-        const tracejada = para === 'redis'
-        return (
-          <path key={`${de}-${para}`} d={caminho(de, para)}
-            className={`es-linha${fora ? ' fora' : ''}${tracejada ? ' tracejada' : ''}`} />
-        )
-      })}
+  // O que aparece por baixo do nome de cada caixa
+  const legendaDe = nome => {
+    const sit = situacoes[nome]
+    if (nome === respondeu) return 'a responder agora'
+    if (nome === 'failover') return 'promove a réplica'
+    if (sit !== 'ok') return ROTULO[sit]
+    if (nome === 'redis') return 'Ativo · limite de logins'
+    if (nome === 'db') return replicaPromovida ? 'Ativo · já não é a primária' : 'Ativo · primária'
+    if (nome === 'db-replica') return replicaPromovida ? 'Promovida a primária' : 'Ativo · a copiar'
+    return ROTULO[sit]
+  }
 
-      {Object.keys(POSICAO).map(nome => {
-        const { x, y } = POSICAO[nome]
-        const sit = situacoes[nome]
-        return (
-          <g key={nome} className={`es-no ${sit}`}>
-            <rect x={x} y={y} width={LARGURA} height={ALTURA} rx="10" />
-            <text x={x + LARGURA / 2} y={y + 24} className="es-no-nome">{nome}</text>
-            <text x={x + LARGURA / 2} y={y + 42} className="es-no-estado">
-              {nome === respondeu ? 'a responder a este pedido' : ROTULO[sit]}
-            </text>
-          </g>
-        )
-      })}
-    </svg>
+  const primaria = replicaPromovida ? 'db-replica' : 'db'
+
+  return (
+    <>
+      <div className="es-legenda">
+        {LEGENDA.map(([tipo, texto]) => (
+          <span key={tipo}>
+            <svg width="28" height="8" aria-hidden="true">
+              <line x1="0" y1="4" x2="28" y2="4" className={`es-linha ${tipo}`} />
+            </svg>
+            {texto}
+          </span>
+        ))}
+        <span className="es-legenda-estados">
+          <span><i className="es-ponto ok" /> Ativo</span>
+          <span><i className="es-ponto arrancar" /> A arrancar</span>
+          <span><i className="es-ponto parado" /> Parado</span>
+        </span>
+      </div>
+
+      <div className="es-mapa-rolar">
+        <svg className="es-mapa" viewBox="0 0 1120 440" role="img"
+          aria-label="Mapa dos serviços do BookIT e do estado de cada um">
+          {LIGACOES.map(([de, para, tipo]) => {
+            const fixo = de === 'failover' || para === 'failover'
+            const fora = !fixo && (situacoes[de] !== 'ok' || situacoes[para] !== 'ok')
+            return (
+              <path key={`${de}-${para}`} d={caminho(de, para)}
+                className={`es-linha ${tipo}${fora ? ' fora' : ''}`} />
+            )
+          })}
+
+          {Object.keys(POSICAO).map(nome => {
+            const { x, y } = POSICAO[nome]
+            const sit = nome === 'failover' ? 'vigia' : situacoes[nome]
+            const extra = [
+              nome === respondeu ? 'responde' : '',
+              nome === primaria && sit === 'ok' ? 'primaria' : '',
+              nome === 'redis' ? 'sem-uso' : '',
+              nome === 'failover' ? 'vigia' : '',
+            ].join(' ')
+            return (
+              <g key={nome} className={`es-no ${sit} ${extra}`}>
+                <rect x={x} y={y} width={LARGURA} height={ALTURA} rx="10" />
+                <text x={x + 16} y={y + 29} className="es-no-nome">
+                  {nome === 'failover' ? 'vigia (failover)' : nome}
+                </text>
+                <text x={x + 16} y={y + 51} className="es-no-estado">● {legendaDe(nome)}</text>
+              </g>
+            )
+          })}
+        </svg>
+      </div>
+      <p className="es-mapa-nota">
+        As duas APIs não falam uma com a outra: partilham o limite de logins pelo Redis
+        e os dados pela base de dados. O vigia pergunta à db de 3 em 3 s; ao fim de 3 falhas
+        seguidas promove a réplica.
+      </p>
+    </>
   )
 }
 
@@ -228,7 +285,8 @@ export default function EstadoSistema() {
       {dados && (
         <>
           <div className="card es-mapa-card">
-            <Mapa situacoes={situacoes} respondeu={dados.instancia} />
+            <Mapa situacoes={situacoes} respondeu={dados.instancia}
+              replicaPromovida={!!bd?.replica_promovida} />
           </div>
 
           <h2 className="es-titulo">Contentores</h2>
@@ -296,7 +354,7 @@ export default function EstadoSistema() {
               <span className={`es-pilula ${bd.principal ? 'ok' : 'parado'}`}>
                 {bd.principal ? 'Responde' : 'Sem resposta'}
               </span>
-              <p>Base de dados principal</p>
+              <p>Base de dados primária</p>
             </div>
             <div>
               <span className={`es-pilula ${bd.replica_ligada ? 'ok' : 'parado'}`}>
@@ -306,9 +364,9 @@ export default function EstadoSistema() {
             </div>
             <div>
               <span className={`es-pilula ${bd.replica_responde ? 'ok' : 'parado'}`}>
-                {bd.replica_responde ? 'Responde' : 'Sem resposta'}
+                {!bd.replica_responde ? 'Sem resposta' : bd.replica_promovida ? 'Promovida a primária' : 'Réplica'}
               </span>
-              <p>Réplica a responder a leituras</p>
+              <p>Papel da db-replica</p>
             </div>
             <div>
               <span className="es-numero">{formatarBytes(bd.atraso_bytes)}</span>
@@ -321,7 +379,7 @@ export default function EstadoSistema() {
             <ul>
               <li>Pára a <strong>api-1</strong> e carrega noutra página do site. Continua a funcionar pela api-2.</li>
               <li>Pára a <strong>ia-1</strong>: a API usa a ia-2. Pára as duas e as sugestões passam a ser a primeira sala livre.</li>
-              <li>Pára a <strong>db</strong>: o site responde «Base de dados indisponível». Arranca-a e volta ao normal.</li>
+              <li>Pára a <strong>db</strong>: ao fim de cerca de 10 s o vigia promove a réplica e as reservas continuam. Para voltar ao normal, corre o <code>repor-cluster.sh</code>.</li>
               <li>Não pares as duas APIs ao mesmo tempo, senão esta página deixa de funcionar.</li>
             </ul>
           </div>
