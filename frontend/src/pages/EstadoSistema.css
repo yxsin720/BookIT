@@ -26,7 +26,7 @@
 
 /* Linhas: o tipo diz o que significam */
 .es-linha { fill: none; stroke: #8c8478; stroke-width: 1.8; }
-.es-linha.semUso { stroke: var(--vermelho, #d7261e); stroke-width: 2; stroke-dasharray: 6 5; }
+.es-linha.semUso { stroke: var(--texto-suave, #5c574f); stroke-width: 2; stroke-dasharray: 6 5; }
 .es-linha.replicacao { stroke: var(--marca, #141414); stroke-width: 2.5; }
 .es-linha.vigia { stroke: var(--aviso, #8a5a12); stroke-width: 2; stroke-dasharray: 2 5; }
 .es-linha.fora { stroke: var(--vermelho, #d7261e); stroke-dasharray: 4 4; opacity: 0.5; }
@@ -36,7 +36,7 @@
 .es-no.responde rect { fill: var(--ok-claro, #e3efdf); }
 .es-no.primaria rect { fill: var(--marca, #141414); stroke: var(--marca, #141414); }
 .es-no.primaria .es-no-nome { fill: var(--superficie, #fffdf8); }
-.es-no.sem-uso rect { stroke: var(--vermelho, #d7261e); stroke-dasharray: none; }
+.es-no.sem-uso rect { stroke: var(--ok, #2f6b3a); stroke-dasharray: none; }
 .es-no.vigia rect { fill: var(--aviso-claro, #f7ead0); stroke: var(--aviso, #8a5a12); stroke-dasharray: 6 4; }
 .es-no.parado rect,
 .es-no.falha rect { fill: var(--vermelho-claro, #fbe4e0); stroke: var(--vermelho, #d7261e); stroke-dasharray: none; }
@@ -44,7 +44,7 @@
 .es-no.inexistente rect { fill: var(--suave, #efe8da); stroke: #9a9287; stroke-dasharray: 5 4; }
 .es-no-nome { font-size: 16px; font-weight: 700; fill: var(--texto, #141414); }
 .es-no-estado { font-size: 13px; fill: var(--ok, #2f6b3a); }
-.es-no.sem-uso .es-no-estado { fill: #991b1b; }
+.es-no.sem-uso .es-no-estado { fill: var(--ok, #2f6b3a); }
 .es-no.vigia .es-no-estado { fill: #6b4510; }
 .es-no.parado .es-no-estado,
 .es-no.falha .es-no-estado { fill: #991b1b; }
