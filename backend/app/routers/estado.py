@@ -69,9 +69,9 @@ def falar_com_controlo(metodo, caminho, espera=30):
 
 
 def estado_da_base_de_dados():
-    """Pergunta ao principal pela réplica e à própria réplica se responde."""
+    """Pergunta ao principal pela réplica e à própria réplica se responde e se foi promovida."""
     resultado = {"principal": False, "replica_ligada": False, "atraso_bytes": None,
-                 "replica_responde": False}
+                 "replica_responde": False, "replica_promovida": False}
     try:
         linhas = consultar("""
             SELECT state, pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn)::bigint AS atraso
@@ -87,8 +87,10 @@ def estado_da_base_de_dados():
     if engine_replica is not None:
         try:
             with engine_replica.connect() as ligacao:
-                resultado["replica_responde"] = bool(
-                    ligacao.execute(text("SELECT pg_is_in_recovery()")).scalar())
+                em_recuperacao = ligacao.execute(text("SELECT pg_is_in_recovery()")).scalar()
+                resultado["replica_responde"] = True
+                # Depois do failover a réplica sai do modo de recuperação: passou a primária
+                resultado["replica_promovida"] = not em_recuperacao
         except SQLAlchemyError:
             pass
     return resultado

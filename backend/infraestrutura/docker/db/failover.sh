@@ -2,7 +2,8 @@
 # Vigia do failover do BookIT.
 # De 3 em 3 segundos pergunta ao db se está vivo. Se falhar LIMITE_FALHAS vezes
 # seguidas e a réplica ainda estiver em modo standby, promove a réplica a primária
-# e deixa a marca /failover/promovida (o db antigo passa a recusar arrancar).
+# e deixa a marca /failover/promovida. Quando o db antigo volta e tudo fica normal
+# (db primário, db-replica réplica), apaga a marca e volta a vigiar.
 
 LIMITE="${LIMITE_FALHAS:-3}"
 FALHAS=0
@@ -11,6 +12,15 @@ echo "[failover] a vigiar o db (promove ao fim de $LIMITE falhas seguidas)"
 
 while true; do
     if [ -f /failover/promovida ]; then
+        # Depois da volta ao normal (db primário e db-replica réplica outra vez), volta a vigiar.
+        DB_REC=$(psql -h db -tAc "SELECT pg_is_in_recovery()" 2>/dev/null)
+        REPLICA_REC=$(psql -h db-replica -tAc "SELECT pg_is_in_recovery()" 2>/dev/null)
+        if [ "$DB_REC" = "f" ] && [ "$REPLICA_REC" = "t" ]; then
+            rm -f /failover/promovida
+            FALHAS=0
+            VISTO_VIVO=0
+            echo "[failover] tudo normal outra vez (db primário, db-replica réplica)"
+        fi
         sleep 5
         continue
     fi
