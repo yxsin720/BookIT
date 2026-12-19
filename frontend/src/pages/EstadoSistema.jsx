@@ -6,6 +6,8 @@ const INTERVALO_MS = 2000
 
 // O que cada serviço faz
 const PAPEL = {
+  'frontend-1': 'Páginas do site (React)',
+  'frontend-2': 'Páginas do site (React)',
   'api-1': 'API de reservas',
   'api-2': 'API de reservas',
   'ia-1': 'Recomenda as salas',
@@ -25,23 +27,27 @@ const ROTULO = {
 
 const ACAO_ROTULO = { parar: 'a parar', arrancar: 'a arrancar', reiniciar: 'a reiniciar' }
 
-// Posição de cada caixa no mapa (largura 190, altura 70), num quadro de 1120 x 440
+// Posição de cada caixa no mapa (largura 190, altura 70), num quadro de 1120 x 540
 const LARGURA = 190
 const ALTURA = 70
 const POSICAO = {
-  nginx: { x: 20, y: 185 },
-  'api-1': { x: 300, y: 60 },
-  redis: { x: 300, y: 185 },
-  'api-2': { x: 300, y: 310 },
-  'ia-1': { x: 640, y: 10 },
-  'ia-2': { x: 640, y: 110 },
-  db: { x: 640, y: 230 },
-  'db-replica': { x: 640, y: 350 },
-  failover: { x: 920, y: 290 },
+  nginx: { x: 20, y: 235 },
+  'frontend-1': { x: 300, y: 10 },
+  'frontend-2': { x: 300, y: 100 },
+  'api-1': { x: 300, y: 210 },
+  redis: { x: 300, y: 335 },
+  'api-2': { x: 300, y: 460 },
+  'ia-1': { x: 640, y: 110 },
+  'ia-2': { x: 640, y: 210 },
+  db: { x: 640, y: 330 },
+  'db-replica': { x: 640, y: 450 },
+  failover: { x: 920, y: 390 },
 }
 
 // [de, para, tipo]: pedido, semUso (Redis), replicacao ou vigia
 const LIGACOES = [
+  ['nginx', 'frontend-1', 'pedido'],
+  ['nginx', 'frontend-2', 'pedido'],
   ['nginx', 'api-1', 'pedido'],
   ['nginx', 'api-2', 'pedido'],
   ['api-1', 'ia-1', 'pedido'],
@@ -136,7 +142,7 @@ function Mapa({ situacoes, respondeu, replicaPromovida }) {
       </div>
 
       <div className="es-mapa-rolar">
-        <svg className="es-mapa" viewBox="0 0 1120 440" role="img"
+        <svg className="es-mapa" viewBox="0 0 1120 540" role="img"
           aria-label="Mapa dos serviços do BookIT e do estado de cada um">
           {LIGACOES.map(([de, para, tipo]) => {
             const fixo = de === 'failover' || para === 'failover'
@@ -169,6 +175,7 @@ function Mapa({ situacoes, respondeu, replicaPromovida }) {
         </svg>
       </div>
       <p className="es-mapa-nota">
+        O Nginx reparte as páginas pelos dois frontends e os pedidos pelas duas APIs.
         As duas APIs não falam uma com a outra: partilham o limite de logins pelo Redis
         e os dados pela base de dados. O vigia pergunta à db de 3 em 3 s; ao fim de 3 falhas
         seguidas promove a réplica.
@@ -377,9 +384,10 @@ export default function EstadoSistema() {
           <div className="card es-experimentar">
             <h2>Experimentar</h2>
             <ul>
+              <li>Pára o <strong>frontend-1</strong> e atualiza a página (F5). O site vem do frontend-2. Mesmo com os dois parados, esta página continua a funcionar, porque já está carregada no browser.</li>
               <li>Pára a <strong>api-1</strong> e carrega noutra página do site. Continua a funcionar pela api-2.</li>
               <li>Pára a <strong>ia-1</strong>: a API usa a ia-2. Pára as duas e as sugestões passam a ser a primeira sala livre.</li>
-              <li>Pára a <strong>db</strong>: ao fim de cerca de 10 s o vigia promove a réplica e as reservas continuam. Para voltar ao normal, corre o <code>repor-cluster.sh</code>.</li>
+              <li>Pára a <strong>db</strong>: ao fim de cerca de 10 s o vigia promove a réplica e as reservas continuam. Quando arrancas a db, ela copia as reservas feitas durante a falha e volta a ser a primária.</li>
               <li>Não pares as duas APIs ao mesmo tempo, senão esta página deixa de funcionar.</li>
             </ul>
           </div>

@@ -37,6 +37,21 @@ x-ia-base: &ia-base
     retries: 5
     start_period: 20s
 
+# Frontend: o React é compilado dentro do contentor (Dockerfile em frontend/)
+# e servido por um Nginx pequeno. Duas instâncias, como a API e a IA.
+x-frontend-base: &frontend-base
+  build: ../../../frontend
+  image: bookit-frontend:local
+  restart: on-failure
+  expose:
+    - "80"
+  healthcheck:
+    test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 10s
+
 services:
   db:
     image: postgres:16-alpine
@@ -178,6 +193,19 @@ services:
     environment:
       INSTANCIA: ia-2
 
+  # ---------- Frontend: 2 instâncias, o Nginx reparte as páginas ----------
+  frontend-1:
+    <<: *frontend-base
+    container_name: bookit-frontend-1
+    environment:
+      INSTANCIA: frontend-1
+
+  frontend-2:
+    <<: *frontend-base
+    container_name: bookit-frontend-2
+    environment:
+      INSTANCIA: frontend-2
+
   # ---------- Controlo: deixa a API ver/parar/arrancar os contentores ----------
   # Não tem porta aberta para fora: só a API lhe fala, pela rede do Compose,
   # com o segredo CONTROLO_TOKEN. Só mexe nos serviços da lista do controlo.py.
@@ -206,8 +234,12 @@ services:
     volumes:
       - ../nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ../nginx/certs:/etc/nginx/certs:ro
-      - ../../../frontend/dist:/usr/share/nginx/html:ro
+    # As páginas do site vêm do frontend-1 e do frontend-2 (já não da pasta frontend/dist)
     depends_on:
+      frontend-1:
+        condition: service_healthy
+      frontend-2:
+        condition: service_healthy
       api-1:
         condition: service_healthy
       api-2:

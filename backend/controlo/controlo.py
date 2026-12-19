@@ -30,7 +30,7 @@ TOKEN = os.environ.get("CONTROLO_TOKEN", "")
 PORTA = int(os.environ.get("CONTROLO_PORTA", "8081"))
 
 # Lista de serviços que se podem ver e controlar. O que não estiver aqui é recusado.
-SERVICOS = ["api-1", "api-2", "ia-1", "ia-2", "db", "db-replica", "redis"]
+SERVICOS = ["frontend-1", "frontend-2", "api-1", "api-2", "ia-1", "ia-2", "db", "db-replica", "redis"]
 
 # nome em português -> ação do Docker
 ACOES = {"parar": "stop", "arrancar": "start", "reiniciar": "restart"}
