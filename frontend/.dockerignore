@@ -1,0 +1,9 @@
+# Coisas que não entram no contentor (o Docker instala e compila lá dentro)
+node_modules
+dist
+dist-ssr
+*.local
+*.log
+.vscode
+.idea
+.DS_Store
