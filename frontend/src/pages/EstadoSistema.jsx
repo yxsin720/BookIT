@@ -27,29 +27,31 @@ const ROTULO = {
 
 const ACAO_ROTULO = { parar: 'a parar', arrancar: 'a arrancar', reiniciar: 'a reiniciar' }
 
-// Posição de cada caixa no mapa (largura 190, altura 70), num quadro de 1120 x 540
+// Posição de cada caixa no mapa (largura 190, altura 70), num quadro de 1320 x 560
 const LARGURA = 190
 const ALTURA = 70
 const POSICAO = {
-  nginx: { x: 20, y: 235 },
-  'frontend-1': { x: 300, y: 10 },
-  'frontend-2': { x: 300, y: 100 },
-  'api-1': { x: 300, y: 210 },
-  redis: { x: 300, y: 335 },
-  'api-2': { x: 300, y: 460 },
-  'ia-1': { x: 640, y: 110 },
-  'ia-2': { x: 640, y: 210 },
-  db: { x: 640, y: 330 },
-  'db-replica': { x: 640, y: 450 },
-  failover: { x: 920, y: 390 },
+  nginx: { x: 20, y: 245 },
+  'frontend-1': { x: 290, y: 40 },
+  'frontend-2': { x: 290, y: 130 },
+  'nginx-api': { x: 290, y: 330 },
+  'api-1': { x: 560, y: 240 },
+  redis: { x: 560, y: 360 },
+  'api-2': { x: 560, y: 480 },
+  'ia-1': { x: 840, y: 120 },
+  'ia-2': { x: 840, y: 220 },
+  db: { x: 840, y: 340 },
+  'db-replica': { x: 840, y: 460 },
+  failover: { x: 1110, y: 400 },
 }
 
 // [de, para, tipo]: pedido, semUso (Redis), replicacao ou vigia
 const LIGACOES = [
   ['nginx', 'frontend-1', 'pedido'],
   ['nginx', 'frontend-2', 'pedido'],
-  ['nginx', 'api-1', 'pedido'],
-  ['nginx', 'api-2', 'pedido'],
+  ['nginx', 'nginx-api', 'pedido'],
+  ['nginx-api', 'api-1', 'pedido'],
+  ['nginx-api', 'api-2', 'pedido'],
   ['api-1', 'ia-1', 'pedido'],
   ['api-1', 'ia-2', 'pedido'],
   ['api-1', 'db', 'pedido'],
@@ -116,6 +118,8 @@ function Mapa({ situacoes, respondeu, replicaPromovida }) {
     if (nome === 'failover') return 'promove a réplica'
     if (sit !== 'ok') return ROTULO[sit]
     if (nome === 'redis') return 'Ativo · limite de logins'
+    if (nome === 'nginx') return 'Ativo · camada web'
+    if (nome === 'nginx-api') return 'Ativo · balanceia as APIs'
     if (nome === 'db') return replicaPromovida ? 'Ativo · já não é a primária' : 'Ativo · primária'
     if (nome === 'db-replica') return replicaPromovida ? 'Promovida a primária' : 'Ativo · a copiar'
     return ROTULO[sit]
@@ -142,7 +146,7 @@ function Mapa({ situacoes, respondeu, replicaPromovida }) {
       </div>
 
       <div className="es-mapa-rolar">
-        <svg className="es-mapa" viewBox="0 0 1120 540" role="img"
+        <svg className="es-mapa" viewBox="0 0 1320 560" role="img"
           aria-label="Mapa dos serviços do BookIT e do estado de cada um">
           {LIGACOES.map(([de, para, tipo]) => {
             const fixo = de === 'failover' || para === 'failover'
@@ -175,7 +179,8 @@ function Mapa({ situacoes, respondeu, replicaPromovida }) {
         </svg>
       </div>
       <p className="es-mapa-nota">
-        O Nginx reparte as páginas pelos dois frontends e os pedidos pelas duas APIs.
+        O nginx (camada web) reparte as páginas pelos dois frontends e passa os pedidos
+        da API ao nginx-api, que os reparte pelas duas APIs.
         As duas APIs não falam uma com a outra: partilham o limite de logins pelo Redis
         e os dados pela base de dados. O vigia pergunta à db de 3 em 3 s; ao fim de 3 falhas
         seguidas promove a réplica.
@@ -261,7 +266,8 @@ export default function EstadoSistema() {
   }
 
   const porNome = Object.fromEntries((dados?.servicos ?? []).map(s => [s.servico, s]))
-  const situacoes = { nginx: dados ? 'ok' : 'inexistente' }
+  // Os dois Nginx não têm botões: se esta página recebeu resposta, os dois estão a funcionar
+  const situacoes = { nginx: dados ? 'ok' : 'inexistente', 'nginx-api': dados ? 'ok' : 'inexistente' }
   for (const nome of Object.keys(PAPEL)) situacoes[nome] = situacao(porNome[nome])
 
   // Se a outra API já está parada, parar esta desliga a própria página
@@ -384,7 +390,7 @@ export default function EstadoSistema() {
           <div className="card es-experimentar">
             <h2>Experimentar</h2>
             <ul>
-              <li>Pára o <strong>frontend-1</strong> e atualiza a página (F5). O site vem do frontend-2. Mesmo com os dois parados, esta página continua a funcionar, porque já está carregada no browser.</li>
+              <li>Pára o <strong>frontend-1</strong> e atualiza a página (Ctrl+R). O site vem do frontend-2. Mesmo com os dois parados, esta página continua a funcionar, porque já está carregada no browser.</li>
               <li>Pára a <strong>api-1</strong> e carrega noutra página do site. Continua a funcionar pela api-2.</li>
               <li>Pára a <strong>ia-1</strong>: a API usa a ia-2. Pára as duas e as sugestões passam a ser a primeira sala livre.</li>
               <li>Pára a <strong>db</strong>: ao fim de cerca de 10 s o vigia promove a réplica e as reservas continuam. Quando arrancas a db, ela copia as reservas feitas durante a falha e volta a ser a primária.</li>
