@@ -4,9 +4,6 @@ Backend do **BookIT**, sistema distribuído de reservas (salas, equipamentos e
 lugares de estudo) com recomendação inteligente. Projeto de Desenvolvimento de
 Software — Grupo 6.
 
-Este documento explica o que é o backend, como está organizado e **por que
-ordem** construir as peças.
-
 ## O problema que o backend resolve
 
 Reservar um recurso numa universidade obriga a tentar combinações de recurso,
@@ -16,169 +13,140 @@ que está livre. Quando algo avaria, as reservas afetadas reorganizam-se à mão
 O backend responde a isto:
 
 1. O utilizador pede (ex.: sala para 6 pessoas, 2 horas, com projetor).
-2. A IA devolve as **3 a 5 melhores** combinações de recurso e horário.
+2. A IA devolve as **5 melhores** combinações de recurso e horário, com o
+   motivo de cada uma.
 3. O utilizador escolhe e confirma.
-4. A base de dados grava numa transação e **recusa** se houver sobreposição —
-   e a IA recalcula.
+4. A base de dados grava numa transação e **recusa** se houver sobreposição;
+   a API devolve 409 e o utilizador pede novas opções.
+5. Se uma sala ficar indisponível, o gestor marca-a e a IA **reatribui** só as
+   reservas afetadas.
 
 ## Arquitetura
 
-    Cliente
-       │
+    Browser
+       │ HTTPS (8443)
        ▼
-    Nginx (balanceador)          ← infraestrutura/nginx/default.conf
-       │
-       ├──────────────► API de reservas  ×2+   ← app/   (stateless)
-       │                     │
-       │                     ├──────► Serviço de IA  ×2   ← ia/  (stateless)
-       │                     │
-       │                     └──────► PostgreSQL (1 primário + 1 réplica)
-       │
-       └──────────────► Redis (cache / estado volátil)
+    nginx (web) ──────────────► frontend-1 / frontend-2   ← ../frontend
+       │ /api
+       ▼
+    nginx-api ────────────────► api-1 / api-2             ← app/   (sem estado)
+                                   │
+                                   ├──► ia-1 / ia-2       ← ia/    (sem estado)
+                                   ├──► redis             (limite de logins)
+                                   ├──► controlo          ← controlo/
+                                   └──► db (primário) ══► db-replica
+                                              ▲
+                                          failover (vigia)
 
-Tudo em contentores Docker, geridos por Docker Compose.
+São 13 contentores, geridos por Docker Compose
+(`infraestrutura/docker/dockercompose.yml`). Detalhes em
+`infraestrutura/README.md`.
 
 Ponto essencial: as instâncias da API e da IA **não guardam estado**. Por isso
 qualquer uma pode atender qualquer pedido, e a consistência não depende de
-qual delas respondeu.
+qual delas respondeu. O único estado partilhado está na base de dados e, para o
+limite de logins, no Redis.
 
 ## Mapa das pastas
 
 | Pasta                    | O que é                                                        |
 |--------------------------|----------------------------------------------------------------|
-| `app/`                   | A aplicação: API de reservas, em MVC. Ver `app/README.md`       |
-| `ia/`                    | O motor CSP (serviço separado, stateless) — ainda por criar      |
-| `db/`                    | Schema PostgreSQL (`BookIT.sql`) e documentação. Ver `db/README.md` |
-| `infraestrutura/`        | Docker Compose e Nginx. Ver `infraestrutura/README.md`           |
-| `requirements.txt`       | Dependências Python                                              |
+| `app/`                   | API de reservas (FastAPI). Ver `app/README.md`                  |
+| `ia/`                    | Serviço de IA (CSP), separado e sem estado, com os seus testes  |
+| `db/`                    | Esquema PostgreSQL (`BookIT.sql`). Ver `db/README.md`           |
+| `controlo/`              | Contentor que pára/arranca serviços para a página «Estado do sistema» |
+| `infraestrutura/`        | Docker Compose, Nginx, réplica e failover. Ver `infraestrutura/README.md` |
+| `scripts/`               | Testes de concorrência, comparação CSP e integração             |
+| `requirements.txt`       | Dependências Python da API                                      |
 | `Dockerfile`             | Imagem da API (`uvicorn app.main:app`)                           |
 | `.env.exemplo`           | Modelo das variáveis de ambiente                                 |
 
 ## As garantias do sistema
 
-O backend tem de garantir três coisas, e a divisão de responsabilidades é o
-que as torna possíveis:
-
-| Garantia                              | Onde é assegurada                     |
-|---------------------------------------|---------------------------------------|
-| Não há reservas sobrepostas           | Base de dados (constraint de exclusão)|
-| Não se perdem reservas confirmadas    | Base de dados (transação)             |
-| Não se duplicam reservas              | Base de dados (idempotência) *a fazer*|
+| Garantia                              | Onde é assegurada                                   |
+|---------------------------------------|-----------------------------------------------------|
+| Não há reservas sobrepostas           | Base de dados (`EXCLUDE USING gist`)                |
+| Não se perdem reservas confirmadas    | Base de dados (transação) e réplica                 |
+| Não se duplicam reservas              | Base de dados (`chave_idempotencia UNIQUE`)         |
+| Regras de negócio                     | Base de dados (trigger `trg_validar_reserva`)       |
 
 **A IA só sugere; a base de dados confirma.** Nenhuma sugestão da IA é uma
-reserva até a BD aceitar a gravação. Detalhes das três defesas em
-`db/README.md`.
+reserva até a BD aceitar a gravação. A API traduz as recusas da BD: conflito
+ou duplicado → **409**; regra violada → **400**. Detalhes em `db/README.md`.
+
+## O motor de IA
+
+Problema de Satisfação de Restrições (CSP), resolvido com **backtracking, MRV
+e forward checking**:
+
+- `modelo.py`: variáveis, domínios e restrições do CSP;
+- `restricoes.py` e `restricoes_binarias.py`: restrições duras (tipo,
+  capacidade, equipamento, horário, sala livre, hora ainda por passar);
+- `backtracking.py` e `heuristicas.py`: a procura, melhorada com MRV e
+  forward checking;
+- `custo.py`: função de custo das preferências (menor = melhor);
+- `recomendador.py`, `planeador.py`, `reatribuidor.py`: os pedidos
+  `/recomendar`, `/planear` (várias sessões) e `/reatribuir`;
+- `primeiro_livre.py`: a estratégia simples, usada como termo de comparação.
+
+A API tenta a `ia-1` e depois a `ia-2`, com um limite de 3 s por pedido. Se
+nenhuma responder, usa `app/services/alternativa.py` (as primeiras opções
+livres que cumprem as regras) e a reserva continua.
 
 ## Correr
 
-### Só a infraestrutura (db + redis + nginx)
+### Tudo em Docker (o normal)
 
-```powershell
+```bash
 cd backend/infraestrutura/docker
-docker compose -f dockercompose.yml up -d
-docker compose -f dockercompose.yml ps
-```
-
-### A app na tua máquina (fora do Docker)
-
-```powershell
-cd backend
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-
-Copy-Item .env.exemplo .env      # e depois ajusta os valores
-
-cd app
-..\..\.venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
-```
-
-O `.env` para correr na máquina usa `localhost` nos hostnames. Dentro do
-Docker, o compose injeta `db` e `redis`.
-
-### Tudo junto em Docker
-
-```powershell
-cd backend
-docker build -t bookit-api:dev .
-cd infraestrutura/docker
 docker compose -f dockercompose.yml up -d --build
-# http://localhost:8080
+docker compose -f dockercompose.yml ps
+# https://localhost:8443
 ```
 
-## Passo a passo do desenvolvimento
+Antes da primeira vez: criar `infraestrutura/docker/.env` (a partir de
+`.env.exemplo`) e gerar o certificado HTTPS (ver `infraestrutura/README.md`).
 
-Ordem sugerida. Cada passo tem uma forma de confirmar que ficou bem.
+### A API ou a IA na tua máquina (fora do Docker)
 
-### Fase 0 — Ambiente
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate          # Windows: .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt -r ia/requirements.txt
+cp .env.exemplo .env               # Windows: Copy-Item .env.exemplo .env
 
-1. Instalar Docker Desktop e confirmar que o `py` (Python) existe.
-2. `Copy-Item .env.exemplo .env` e ajustar os valores.
-3. Subir a infraestrutura e confirmar a saúde:
-   ```powershell
-   docker exec bookit-db psql -U postgres -d bookit -c "\dt"   # 12 tabelas
-   docker exec bookit-redis redis-cli ping                     # PONG
-   ```
+# terminal 1 (na pasta backend): a IA
+cd ia && uvicorn main:app --reload --port 8001
+# terminal 2 (na pasta backend, onde está o .env): a API
+uvicorn app.main:app --reload --port 8000
+```
 
-### Fase 1 — Esqueleto da API
+Fora do Docker, o `.env` usa `localhost` nos hostnames. Dentro do Docker, o
+compose injeta `db`, `redis`, `ia-1` e `ia-2`.
 
-4. `app/main.py` com a app FastAPI, `GET /health` e os routers incluídos.
-5. `app/config.py` a ler as variáveis de ambiente.
-6. `app/database.py` com a engine e a sessão do SQLAlchemy.
-7. `__init__.py` em `app/models`, `app/schemas`, `app/routers`, `app/services`.
-8. **Confirmar:** `docker compose up -d --build` → `http://localhost:8080/health`
-   devolve **200** (hoje devolve 502, porque falta o passo 4).
+## Testes
 
-### Fase 2 — Modelos e autenticação
+```bash
+cd backend/ia && python -m pytest                              # 44 testes da IA
+python backend/scripts/teste_concorrencia.py http://localhost:8080
+python backend/scripts/comparar_csp_vs_primeiro_livre.py
+python backend/scripts/testes_integracao_m3.py conflito
+python backend/scripts/testes_personas_m3.py
+```
 
-9. `app/models/` a espelhar as tabelas do `BookIT.sql`.
-10. `app/schemas/` com os modelos Pydantic de entrada e saída.
-11. Autenticação JWT (PyJWT) com hashes Argon2 (pwdlib) e TOTP (pyotp).
-12. Perfis e permissões: `utilizador`, `gestor`, `administrador`.
+Resultados registados:
 
-### Fase 3 — Reservas (o núcleo)
-
-13. CRUD de reservas, sempre dentro de uma transação.
-14. Tratar a **recusa** da base de dados: sobreposição, recurso indisponível,
-    capacidade excedida — e pedir recálculo à IA.
-15. Endpoints de recursos e de pesquisa de disponibilidade.
-16. **Confirmar:** dois `INSERT` concorrentes para o mesmo intervalo — um passa,
-    o outro é recusado.
-
-### Fase 4 — Motor de IA
-
-17. Criar o serviço em `ia/` (FastAPI ou função pura), como serviço à parte.
-18. Cliente HTTP na API para falar com ele.
-19. Endpoint `/recomendacoes` a devolver as k melhores opções (CSP com
-    backtracking, forward checking, MRV, AC-3 e branch and bound).
-20. Registar em `recomendacoes_log` o método (`csp` ou `primeiro_livre`) e o
-    tempo de resposta — é o que permite comparar as duas abordagens.
-
-### Fase 5 — Falhas e escala
-
-21. Marcar indisponibilidades e **reatribuir** só as reservas afetadas.
-22. Idempotência das reservas (chave por pedido), para repetições após falha.
-23. Configurar a **réplica** do PostgreSQL.
-24. Escalar `api` e `ia` para 2 instâncias e passar o nginx a balancear.
-25. **Confirmar:** matar uma instância da API e repetir o pedido — o sistema
-    continua a responder.
-
-### Fase 6 — Testes
-
-26. Testes de concorrência (reservas simultâneas para o mesmo recurso).
-27. Testes dos cinco cenários de falha do modelo de faltas.
-28. Comparação CSP vs. primeiro horário livre (usando o `recomendacoes_log`).
-
-## Estado atual
-
-Já existe: schema da base de dados, stack Docker (db, redis, nginx, api) e a
-estrutura de pastas da aplicação.
-
-Ainda falta: **todo o código da API** (`app/main.py` e seguintes) e o serviço
-de IA (`ia/`). Por isso o contentor `api` reinicia em ciclo — o entrypoint
-aponta para `app.main:app`, que ainda não existe.
+- **Concorrência** (17/12/2026): 20 pedidos em simultâneo para a mesma sala e
+  hora → 1 confirmada, 19 recusadas (409); repetir o pedido vencedor devolve a
+  mesma reserva.
+- **Limite de logins**: 5 respostas 401 seguidas de 429.
+- **CSP contra primeiro livre** (`scripts/resultados_comparacao.csv`): custo
+  médio 0,62 contra 3,62; melhor em 6 dos 7 cenários e empate em 1; 9 a 11 ms
+  por pedido.
 
 ## Onde ler mais
 
-- `app/README.md` — organização MVC e endpoints previstos
+- `app/README.md` — organização da API e endpoints
 - `db/README.md` — modelo de dados e as garantias de consistência
-- `infraestrutura/README.md` — contentores, portas e como os comandos funcionam
+- `infraestrutura/README.md` — contentores, portas, HTTPS, réplica e failover
