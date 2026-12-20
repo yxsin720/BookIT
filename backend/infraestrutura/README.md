@@ -10,6 +10,7 @@ a comunicar.
     ├── docker/
     │   ├── dockercompose.yml      # os 13 contentores
     │   ├── .env                   # segredos e portas (NÃO vai para o git)
+    │   ├── arrancar.sh            # arranque completo: .env, certificado, contentores e dados de exemplo
     │   ├── repor-cluster.sh       # volta ao normal manual depois de um failover
     │   ├── promover-replica.ps1   # promoção manual (anterior ao vigia; já não é preciso)
     │   └── db/
@@ -118,6 +119,16 @@ docker compose -f dockercompose.yml down              # parar (mantém os dados)
 docker compose -f dockercompose.yml down -v           # parar e apagar os dados
 ```
 
+Depois do primeiro arranque, criar os dados de exemplo (salas, material e contas
+de teste; pode repetir-se sem duplicar):
+
+```bash
+docker exec bookit-api-1 python -m app.criar_dados
+```
+
+Ou tudo de uma vez (cria o `.env`, gera o certificado, arranca os contentores e
+cria os dados de exemplo): `bash arrancar.sh`.
+
 ## Balanceamento e falhas
 
 - **Frontends:** o `nginx` reparte as páginas pelo `frontend-1` e `frontend-2`.
@@ -158,6 +169,10 @@ primárias, *split-brain*). Primeiro:
    partir do `db`.
 
 O vigia vê `db` primário e `db-replica` réplica, apaga a marca e volta a vigiar.
+
+**Se cair a réplica.** O primário continua a aceitar escritas sozinho (a
+replicação é assíncrona) e o vigia não faz nada. Quando a réplica volta, retoma
+o streaming e recebe o que ficou para trás.
 
 **A volta ao normal manual.** Se for preciso, `repor-cluster.sh` faz o mesmo
 com mais controlo: pára as APIs e o vigia, guarda uma cópia (`pg_dump`) em

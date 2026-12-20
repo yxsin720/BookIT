@@ -55,7 +55,7 @@ limite de logins, no Redis.
 | `ia/`                    | Serviço de IA (CSP), separado e sem estado, com os seus testes  |
 | `db/`                    | Esquema PostgreSQL (`BookIT.sql`). Ver `db/README.md`           |
 | `controlo/`              | Contentor que pára/arranca serviços para a página «Estado do sistema» |
-| `infraestrutura/`        | Docker Compose, Nginx, réplica e failover. Ver `infraestrutura/README.md` |
+| `infraestrutura/`        | Docker Compose, Nginx, réplica, failover e script de arranque. Ver `infraestrutura/README.md` |
 | `scripts/`               | Testes de concorrência, comparação CSP e integração             |
 | `requirements.txt`       | Dependências Python da API                                      |
 | `Dockerfile`             | Imagem da API (`uvicorn app.main:app`)                           |
@@ -106,6 +106,10 @@ docker compose -f dockercompose.yml ps
 
 Antes da primeira vez: criar `infraestrutura/docker/.env` (a partir de
 `.env.exemplo`) e gerar o certificado HTTPS (ver `infraestrutura/README.md`).
+Depois, criar os dados de exemplo: `docker exec bookit-api-1 python -m app.criar_dados`
+(contas de teste `ana@`, `gestor@` e `admin@bookit.pt`, password `bookit123`).
+
+Tudo isto de uma vez: `bash infraestrutura/docker/arrancar.sh`.
 
 ### A API ou a IA na tua máquina (fora do Docker)
 
