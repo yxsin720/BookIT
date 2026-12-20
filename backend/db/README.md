@@ -51,12 +51,16 @@ O `-v` apaga o volume — destrói os dados existentes.
 | `reserva_equipamento`     | Equipamento pedido em cada reserva                     |
 | `reatribuicoes`           | Histórico de reservas movidas após falha               |
 | `recomendacoes_log`       | Registo de recomendações (método, tempo de resposta)   |
+| `problemas`               | Problemas relatados numa sala (criada pela API)        |
+| `auditoria`               | Logins, reservas e ações sobre serviços (criada pela API) |
+
+São 12 tabelas no `BookIT.sql` e 2 criadas pela API ao arrancar: 14 no total.
 
 Tipos enumerados: `perfil_utilizador`, `estado_reserva`
 (`confirmada`/`cancelada`/`reatribuida`) e `origem_reserva`
 (`manual`/`ia`/`primeiro_livre`/`reatribuicao`).
 
-## As três defesas contra reservas duplicadas
+## As defesas contra reservas duplicadas
 
 Esta é a parte que implementa o "não perder nem duplicar reservas". Está na
 base de dados, não na aplicação — por isso funciona mesmo com N instâncias
@@ -81,6 +85,14 @@ uma indisponibilidade, ou se o nº de pessoas exceder a capacidade.
 início e exclui o fim. Assim uma reserva que acaba às 12:00 e outra que começa
 às 12:00 não colidem, que é o comportamento esperado.
 
+**4. Idempotência.** Cada pedido de reserva traz uma chave única (cabeçalho
+`Idempotency-Key`), gravada em `chave_idempotencia TEXT UNIQUE`. Se o mesmo
+pedido chegar duas vezes (por exemplo, repetido depois de uma falha), a segunda
+vez devolve a reserva que já existe em vez de criar outra.
+
+A API traduz as recusas da BD: sobreposição ou duplicado (`23P01`, `23505`,
+`40P01`) → **409**; regra do trigger (`P0001`) → **400**.
+
 ## Ligar e inspecionar
 
 ```powershell
@@ -97,12 +109,11 @@ Dentro do `psql`:
     \d reservas                -- detalhe da tabela reservas
     SELECT * FROM reservas;    -- ver reservas
 
-Credenciais de desenvolvimento: em
-`infraestrutura/docker/dockercompose.yml` e em `../.env.exemplo`.
+Credenciais de desenvolvimento: em `infraestrutura/docker/.env` (modelo em
+`../.env.exemplo`).
 
 ## Estado atual
 
-- Um único nó (primário). A **réplica** prevista na arquitetura ainda não está
-  configurada.
-- A **idempotência** das reservas (chave para pedidos repetidos depois de uma
-  falha) está descrita na Memória Descritiva mas ainda não existe no schema.
+- **Réplica:** o `db-replica` segue o primário em streaming assíncrono e é
+  promovido pelo vigia se o primário cair. Ver `infraestrutura/README.md`.
+- **Idempotência:** já existe (defesa 4, acima).
