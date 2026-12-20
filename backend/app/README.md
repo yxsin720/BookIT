@@ -63,8 +63,8 @@ A API está completa e corre em duas instâncias (`api-1`, `api-2`) atrás do
 - registo de auditoria (`services/auditoria.py`);
 - a página «Estado do sistema», que fala com o contentor `controlo`.
 
-As tabelas `problemas` e `auditoria` são criadas pela própria API ao arrancar
-(`CREATE TABLE IF NOT EXISTS`).
+As tabelas `problemas` e `auditoria` são criadas pela própria API na primeira
+vez que são usadas (`CREATE TABLE IF NOT EXISTS`).
 
 ## Correr em desenvolvimento
 

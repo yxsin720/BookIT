@@ -187,7 +187,7 @@ no Nginx nem em si próprio).
   `down`, mas não a `down -v`.
 - **Init da BD:** o `db/BookIT.sql` só corre quando o volume do `db` está
   **vazio** (primeira inicialização). As tabelas `problemas` e `auditoria` são
-  criadas pela API ao arrancar.
+  criadas pela API na primeira vez que são usadas.
 - **Healthchecks:** a API, a IA, os frontends, as duas BD, o Redis e o
   `nginx-api` têm healthcheck; os serviços que dependem deles só arrancam quando estão `healthy` (`depends_on`).
 

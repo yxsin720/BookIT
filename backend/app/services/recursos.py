@@ -44,3 +44,19 @@ def carregar_reservas(data_inicio, data_fim):
           AND periodo && tstzrange(CAST(:ini AS date)::timestamp AT TIME ZONE 'Europe/Lisbon',
                                    (CAST(:fim AS date) + 1)::timestamp AT TIME ZONE 'Europe/Lisbon')
     """, ini=data_inicio, fim=data_fim)
+
+
+def carregar_indisponibilidades(data_inicio, data_fim):
+    """Avarias e manutenções entre as duas datas, no mesmo formato das reservas.
+
+    A IA trata-as como reservas que ocupam a sala: assim não sugere uma sala
+    indisponível (que a base de dados depois recusaria com 400).
+    """
+    return consultar("""
+        SELECT NULL::int AS id, recurso_id, 0 AS n_pessoas,
+               to_char(lower(periodo) AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD"T"HH24:MI') AS inicio,
+               to_char(upper(periodo) AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD"T"HH24:MI') AS fim
+        FROM indisponibilidades
+        WHERE periodo && tstzrange(CAST(:ini AS date)::timestamp AT TIME ZONE 'Europe/Lisbon',
+                                   (CAST(:fim AS date) + 1)::timestamp AT TIME ZONE 'Europe/Lisbon')
+    """, ini=data_inicio, fim=data_fim)

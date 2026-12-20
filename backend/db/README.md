@@ -54,7 +54,7 @@ O `-v` apaga o volume — destrói os dados existentes.
 | `problemas`               | Problemas relatados numa sala (criada pela API)        |
 | `auditoria`               | Logins, reservas e ações sobre serviços (criada pela API) |
 
-São 12 tabelas no `BookIT.sql` e 2 criadas pela API ao arrancar: 14 no total.
+São 12 tabelas no `BookIT.sql` e 2 criadas pela API na primeira utilização: 14 no total.
 
 Tipos enumerados: `perfil_utilizador`, `estado_reserva`
 (`confirmada`/`cancelada`/`reatribuida`) e `origem_reserva`
