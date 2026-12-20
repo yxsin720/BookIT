@@ -87,7 +87,7 @@ O Grupo 6 tem quatro estudantes: Francisco Silva, Lueji Covilhã, Yassin Latif e
 
 **Fluxo de uma reserva.** O utilizador entra na aplicação web e pede, por exemplo, uma sala para seis pessoas, durante duas horas, com projetor (Figura 16). O pedido chega por HTTPS ao Nginx, passa ao Nginx da API e é atendido por uma das duas instâncias da API. A API lê da base de dados os recursos e as reservas existentes e envia-os ao serviço de IA, que devolve as cinco melhores opções, cada uma com o motivo (Figuras 4 e 17). O utilizador escolhe e confirma. A API grava a reserva numa transação. Se entretanto outra pessoa ficou com a sala, a base de dados recusa a gravação, a API responde 409 e o utilizador pede novas opções (Figura 18).
 
-**Arquitetura (Figura 1).** São 13 contentores: o Nginx do site (HTTPS, TLS 1.2 e 1.3), dois frontends, o Nginx da API, duas APIs, duas IAs, o Redis, a base de dados primária, a réplica, o vigia de failover e o contentor de controlo, que a página «Estado do sistema» usa para ver os serviços e pará-los ou arrancá-los (Figura 29). As instâncias do frontend, da API e da IA não guardam estado, por isso qualquer uma pode atender qualquer pedido.
+**Arquitetura (Figura 1).** São 13 contentores: o Nginx do site (HTTPS, TLS 1.2 e 1.3), dois frontends, o Nginx da API, duas APIs, duas IAs, o Redis, a base de dados primária, a réplica, o vigia de failover e o contentor de controlo, que a página «Estado do sistema» usa para ver os serviços e pará-los ou arrancá-los. As instâncias do frontend, da API e da IA não guardam estado, por isso qualquer uma pode atender qualquer pedido.
 
 **Consistência.** A tabela de reservas tem uma restrição `EXCLUDE USING gist` que impede duas reservas confirmadas sobrepostas no mesmo recurso, uma coluna `chave_idempotencia` única e um trigger que valida o recurso, a indisponibilidade e a capacidade. A API traduz as recusas da base de dados em respostas claras: 409 para conflito ou duplicado e 400 para uma regra violada. Se o mesmo pedido chega duas vezes, a segunda devolve a reserva que já existe.
 
@@ -105,7 +105,7 @@ O Grupo 6 tem quatro estudantes: Francisco Silva, Lueji Covilhã, Yassin Latif e
 
 - Gestor: ver o painel com os recursos e todas as reservas, marcar uma sala como indisponível, reatribuir as reservas afetadas com a IA e tratar os problemas relatados (Figuras 24 a 26).
 
-- Administrador: tudo o que o gestor faz, mais gerir utilizadores e perfis, consultar o registo de auditoria e ver e controlar o estado do sistema (Figuras 27 a 29).
+- Administrador: tudo o que o gestor faz, mais gerir utilizadores e perfis, consultar o registo de auditoria e ver e controlar o estado do sistema (Figuras 27 e 28).
 
 - Reservas sem sobreposições nem duplicados, mesmo com pedidos simultâneos e com falhas.
 
@@ -145,7 +145,7 @@ Usar uma ferramenta própria de alta disponibilidade para o PostgreSQL, como Pat
 
 # Imagens
 
-As imagens estão na pasta 02_Imagens (todas com mais de 3000 px no maior lado). As figuras 1 a 12 são diagramas e mockups; as figuras 1, 2, 3, 5, 6, 10 e 11 foram atualizadas para a versão final e as figuras 7 a 9 são os mockups da 1.ª entrega, mantidos para documentar o processo. As figuras 13 a 29 são capturas da aplicação final.
+As imagens estão na pasta 02_Imagens (todas com mais de 3000 px no maior lado). As figuras 1 a 12 são diagramas e mockups; as figuras 1, 2, 3, 5, 6, 10 e 11 foram atualizadas para a versão final e as figuras 7 a 9 são os mockups da 1.ª entrega, mantidos para documentar o processo. As figuras 13 a 28 são capturas da aplicação final.
 
 1. Arquitetura final (13 contentores)
 2. Diagrama de casos de uso (final)
@@ -175,14 +175,13 @@ As imagens estão na pasta 02_Imagens (todas com mais de 3000 px no maior lado).
 26. Problemas relatados (gestor)
 27. Utilizadores (administrador)
 28. Registo de auditoria (administrador)
-29. Estado do sistema (administrador)
 
 # Ficheiros técnicos
 
 - Arquitetura do sistema: imagem 1 e 04_Documentacao_Tecnica/diagramas_vetoriais/img01_arquitetura.svg.
 - Diagramas UML: imagens 2 (casos de uso) e 4 (sequência) e 04_Documentacao_Tecnica/diagramas_vetoriais.
 - Estrutura da base de dados: imagem 3, 04_Documentacao_Tecnica/estrutura_base_dados.sql (14 tabelas) e diagramas_vetoriais/img03_modelo_dados.svg.
-- Capturas da aplicação: imagens 13 a 29 e 04_Documentacao_Tecnica/capturas.
+- Capturas da aplicação: imagens 13 a 28 e 04_Documentacao_Tecnica/capturas.
 - Repositório Git: https://github.com/yxsin720/BookIT (instruções para correr no README.md).
 - Modelo de faltas: 04_Documentacao_Tecnica/Modelo_de_Faltas_BookIT.pdf.
 - Resultados dos testes: 06_Dados_Investigacao.
