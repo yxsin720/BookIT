@@ -14,15 +14,15 @@ e. Rui Pascoal e Miguel Boavida
 
 # Resumo
 
-O BookIT é um sistema de reservas de salas, equipamentos e lugares de estudo, pensado para uma universidade, onde muitas pessoas disputam os mesmos recursos. O utilizador diz o que precisa, por exemplo uma sala para seis pessoas, durante duas horas, com projetor, e o sistema devolve as melhores opções de recurso e horário, em vez de o obrigar a experimentar combinações à mão.
+O BookIT é um sistema de reservas de salas, equipamentos e lugares de estudo, pensado para uma universidade, onde muitas pessoas disputam os mesmos recursos. O utilizador diz o que precisa, por exemplo uma sala para seis pessoas, durante duas horas, com projetor, e o sistema devolve as cinco melhores opções de sala e horário, cada uma com o motivo, em vez de o obrigar a experimentar combinações à mão.
 
-O sistema é distribuído. Um balanceador Nginx recebe os pedidos e reparte-os por duas ou mais instâncias da API de reservas. A API fala com duas instâncias de um serviço de IA e com uma base de dados PostgreSQL com um nó primário e uma réplica. Todos os componentes correm em contentores Docker, geridos com Docker Compose. A ideia é que a falha de uma instância da API, de uma instância da IA ou da réplica não pare o serviço e que nenhuma reserva confirmada se perca ou fique duplicada.
+O sistema é distribuído e corre em 13 contentores Docker, geridos com Docker Compose. Um Nginx com HTTPS é a única entrada: reparte as páginas por dois contentores do frontend e passa os pedidos da API a um segundo Nginx, que os reparte por duas instâncias da API de reservas. A API fala com duas instâncias do serviço de IA, com um Redis e com uma base de dados PostgreSQL que tem um primário e uma réplica em streaming. Um vigia promove a réplica se o primário cair. A falha de uma IA, das duas IAs, de uma API, da rede de uma IA ou da base de dados primária não para o serviço.
 
-A consistência é garantida pela base de dados. Uma restrição de exclusão sobre intervalos de tempo recusa duas reservas sobrepostas no mesmo recurso, venha o pedido de que instância vier, e uma chave de idempotência evita criar a mesma reserva duas vezes quando um pedido é repetido depois de uma falha. A IA só sugere. Quem confirma é a base de dados, dentro de uma transação.
+A consistência é garantida pela base de dados. Uma restrição de exclusão sobre intervalos de tempo recusa duas reservas sobrepostas no mesmo recurso, venha o pedido de que instância vier; uma chave de idempotência evita criar a mesma reserva duas vezes quando um pedido é repetido; e um trigger recusa reservas em salas inativas, indisponíveis ou sem capacidade. A IA só sugere. Quem confirma é a base de dados, dentro de uma transação.
 
-A recomendação usa um Problema de Satisfação de Restrições (CSP). As regras que não podem ser quebradas, como a ausência de sobreposição, a capacidade, o equipamento, o horário de funcionamento e as permissões, são restrições obrigatórias. As preferências do utilizador e a boa utilização dos espaços entram como custos a minimizar. A resolução usa backtracking com forward checking, as heurísticas MRV e de grau, o algoritmo AC-3 e branch and bound para devolver as k melhores soluções. O mesmo motor volta a distribuir as reservas afetadas quando um recurso fica indisponível.
+A recomendação usa um Problema de Satisfação de Restrições (CSP), resolvido com backtracking, a heurística MRV e forward checking. As regras que não podem ser quebradas são restrições duras; as preferências do utilizador entram numa função de custo a minimizar. O mesmo motor reatribui as reservas afetadas quando uma sala fica indisponível.
 
-Nesta primeira entrega o trabalho é de análise e desenho: requisitos, arquitetura, modelo de dados, modelo de faltas com cinco cenários de falha, protótipos de interface e planeamento. O protótipo será desenvolvido nas entregas seguintes e no fim comparamos o motor CSP com a estratégia simples de escolher o primeiro horário livre.
+Os testes confirmaram as garantias: de 20 pedidos simultâneos para a mesma sala e hora, só 1 foi confirmado e os outros 19 foram recusados; e, em 7 cenários, o CSP teve um custo médio de 0,62 contra 3,62 da escolha do primeiro horário livre, com 9 a 11 ms por pedido.
 
 # Contexto/ Introdução
 
@@ -40,7 +40,7 @@ Escolhemos este tema porque o problema é fácil de explicar e existe em qualque
 
 - Criar, consultar e cancelar reservas sem sobreposições, mesmo com pedidos simultâneos.
 
-- Manter o sistema a funcionar quando falha uma instância da API, uma instância da IA ou a réplica da base de dados.
+- Manter o sistema a funcionar quando falha uma instância da API, uma instância da IA ou a base de dados primária.
 
 - Não perder nem duplicar reservas confirmadas.
 
@@ -50,104 +50,143 @@ Escolhemos este tema porque o problema é fácil de explicar e existe em qualque
 
 - Demonstrar com testes as garantias definidas no modelo de faltas.
 
+Todos estes objetivos foram cumpridos e testados. Ficou por fazer a requisição de material, prevista como caso de uso secundário (ver ponto 13).
+
 # Processo
 
 4.  Metodologia utilizada
 
-Seguimos uma abordagem ágil, inspirada no Scrum, com sprints de duas semanas e uma reunião semanal para planear e fazer o ponto da situação. As tarefas ficam registadas no GitHub (Issues e Projects) e as alterações ao código entram por Pull Request, revistas por pelo menos um outro elemento do grupo.
+Seguimos uma abordagem ágil, com o trabalho dividido pelas três entregas: na primeira fizemos a análise e o desenho; na segunda, o protótipo com a base de dados, a API, a IA e a interface; na terceira, a tolerância a faltas completa, a segurança, os testes e a documentação final.
+
+No Git, cada tarefa foi feita num ramo próprio e entrou no ramo principal por Pull Request, revisto pelo grupo antes do merge. Entre 20 de outubro e 20 de dezembro de 2026 o repositório reuniu 210 commits e 33 Pull Requests. Depois de cada funcionalidade importante, testámos as falhas parando os contentores a sério, e foi assim que encontrámos a maior parte dos erros (ponto 11).
 
 5.  Ferramentas utilizadas
 
-GitHub para o repositório, as tarefas e a revisão de código. Docker e Docker Compose para o ambiente de execução. Graphviz para os diagramas e HTML e CSS para os mockups da interface.
+GitHub para o repositório, as tarefas e a revisão de código. Visual Studio Code como editor. Docker Desktop e Docker Compose para o ambiente de execução. pytest para os testes automáticos da IA e scripts Python para os testes de concorrência, integração e comparação. Graphviz para os diagramas.
 
 6.  Tecnologias utilizadas
 
-Esta stack é uma proposta e ainda tem de ser validada pelos docentes.
+- Frontend: React com Vite, compilado e servido por Nginx em dois contentores.
 
-- Frontend: React (aplicação web).
+- API de reservas: Python com FastAPI, em duas instâncias sem estado. Passwords com hash Argon2 e sessões com JWT.
 
-- Backend: Python com FastAPI, para a API de reservas e para o serviço de IA.
+- IA: motor CSP em Python, feito por nós, com FastAPI, em duas instâncias sem estado.
 
-- IA: motor CSP em Python, feito por nós.
+- Base de dados: PostgreSQL 16, com um primário, uma réplica em streaming assíncrono e um vigia de failover.
 
-- Base de dados: PostgreSQL, com 1 primário e 1 réplica.
+- Redis: contagem das tentativas de login, partilhada pelas duas APIs.
 
-- Balanceador: Nginx.
+- Balanceamento e HTTPS: Nginx, numa camada para o site e noutra para a API.
 
-- Execução: Docker e Docker Compose.
+- Execução: Docker e Docker Compose (13 contentores).
 
 7.  Estrutura da equipa
 
-O Grupo 6 tem quatro estudantes: Yassin Latif, Yosvany Costa Nunes, Francisco Silva e Lueji Covilhã. O trabalho divide-se em quatro áreas: API e lógica de reservas, interface web, motor de IA, e base de dados com infraestrutura. Cada elemento fica responsável por uma área, mas todos participam na documentação, nos testes e na revisão do código dos colegas.
+O Grupo 6 tem quatro estudantes: Yassin Latif, Yosvany Costa Nunes, Francisco Silva e Lueji Covilhã. O trabalho dividiu-se em quatro áreas: API e lógica de reservas, interface web, motor de IA, e base de dados com infraestrutura. Cada elemento ficou responsável por uma área, mas todos participaram na documentação, nos testes, na revisão do código dos colegas e na apresentação.
 
 # Resultados
 
 8.  Descrição da solução desenvolvida
 
-Nesta fase o trabalho foi de análise e desenho. O utilizador faz login na aplicação web e pede, por exemplo, uma sala para seis pessoas, durante duas horas, com projetor. O pedido passa pelo Nginx, que o entrega a uma das instâncias da API de reservas. A API vai buscar à base de dados os recursos e as reservas existentes e envia-os ao serviço de IA, que devolve as três a cinco melhores opções (Figuras 1 e 4).
+**Fluxo de uma reserva.** O utilizador entra na aplicação web e pede, por exemplo, uma sala para seis pessoas, durante duas horas, com projetor (Figura 16). O pedido chega por HTTPS ao Nginx, passa ao Nginx da API e é atendido por uma das duas instâncias da API. A API lê da base de dados os recursos e as reservas existentes e envia-os ao serviço de IA, que devolve as cinco melhores opções, cada uma com o motivo (Figuras 4 e 17). O utilizador escolhe e confirma. A API grava a reserva numa transação. Se entretanto outra pessoa ficou com a sala, a base de dados recusa a gravação, a API responde 409 e o utilizador pede novas opções (Figura 18).
 
-O utilizador escolhe uma opção e confirma. A API grava a reserva numa transação na base de dados. Se entretanto outra pessoa ficou com a sala, a base de dados recusa a gravação e o sistema recalcula as opções.
+**Arquitetura (Figura 1).** São 13 contentores: o Nginx do site (HTTPS, TLS 1.2 e 1.3), dois frontends, o Nginx da API, duas APIs, duas IAs, o Redis, a base de dados primária, a réplica, o vigia de failover e o contentor de controlo, que a página «Estado do sistema» usa para ver os serviços e pará-los ou arrancá-los (Figura 29). As instâncias do frontend, da API e da IA não guardam estado, por isso qualquer uma pode atender qualquer pedido.
 
-A arquitetura (Figura 1) tem um balanceador Nginx, duas ou mais instâncias da API de reservas, duas instâncias do serviço de IA e uma base de dados PostgreSQL com um primário e uma réplica, tudo em contentores Docker. As instâncias da API e da IA não guardam estado, por isso qualquer uma pode atender qualquer pedido.
+**Consistência.** A tabela de reservas tem uma restrição `EXCLUDE USING gist` que impede duas reservas confirmadas sobrepostas no mesmo recurso, uma coluna `chave_idempotencia` única e um trigger que valida o recurso, a indisponibilidade e a capacidade. A API traduz as recusas da base de dados em respostas claras: 409 para conflito ou duplicado e 400 para uma regra violada. Se o mesmo pedido chega duas vezes, a segunda devolve a reserva que já existe.
 
-O motor de IA trata a escolha como um CSP (Figura 5). A variável é o pedido de reserva e o domínio são os pares (recurso, intervalo) possíveis. As restrições obrigatórias são a ausência de sobreposição, a capacidade, o equipamento pedido, o horário de funcionamento e as permissões. As preferências de local e hora, o desperdício de capacidade, o uso equilibrado dos recursos e a fragmentação do calendário entram como custos a minimizar. A resolução usa backtracking com forward checking, MRV, AC-3 e branch and bound para devolver as k melhores soluções.
+**Motor de IA (Figura 5).** As variáveis são as sessões a marcar e o domínio de cada uma são os pares (sala, horário) possíveis. As restrições duras eliminam o que é impossível: tipo de recurso, capacidade, equipamento, horário de funcionamento, sala livre e hora ainda por passar. As restrições binárias evitam que duas sessões do mesmo pedido colidam. A procura usa backtracking com MRV, para escolher primeiro a variável com menos opções, e forward checking, para cortar cedo os caminhos sem saída. A função de custo ordena as opções que sobram pelas preferências: horas fora do período pedido, outro edifício, lugares vazios e ocupação da sala. Num exemplo típico, de 375 opções ficam 187 válidas e são devolvidas as 5 melhores. A API tenta a primeira IA e depois a segunda, no máximo 3 segundos cada; se nenhuma responder, sugere as primeiras opções livres que cumprem as regras e a reserva continua.
 
-Fizemos ainda os casos de uso (Figura 2), o modelo de dados (Figura 3), os mockups da interface (Figuras 7 a 9) e o modelo de faltas (documento entregue à parte), com cinco cenários de falha para demonstrar com testes.
+**Tolerância a faltas (Figuras 6 e 10).** O Nginx da API tira de rotação uma API que falhe e repete o pedido na outra. O Nginx do site faz o mesmo com os frontends. Uma IA sem rede é tratada como uma IA em baixo. O vigia pergunta ao primário de 3 em 3 segundos se está vivo e, ao fim de 3 falhas seguidas, promove a réplica. As APIs ligam-se às duas bases de dados e escolhem sempre a que aceita escritas, por isso passam a escrever na réplica promovida sem mudar nada. Quando o primário antigo volta, copia os dados da réplica, incluindo as reservas feitas durante a falha, e volta a ser primário; a réplica volta a clonar-se a partir dele. Um script (`repor-cluster.sh`) faz esta volta ao normal de forma manual, com cópia de segurança.
+
+**Segurança.** Passwords com hash Argon2, sessões JWT válidas 1 hora, três perfis verificados em cada pedido, HTTPS com cabeçalhos de segurança, limite de 5 tentativas de login erradas por minuto (contado no Redis e partilhado pelas duas APIs, com resposta 429) e um registo de auditoria de logins, reservas e ações sobre os serviços (Figura 28). O contentor de controlo não tem porta para fora e só aceita pedidos da API com um segredo próprio.
+
+**Testes.** 44 testes automáticos da IA (pytest) e scripts de concorrência, integração, personas e comparação. Os resultados estão no ponto 10 e na pasta 06_Dados_Investigacao.
 
 9.  Funcionalidades principais
 
-- Utilizador: fazer login, pesquisar a disponibilidade de recursos, pedir uma recomendação de recurso e horário, criar e cancelar reservas e consultar as suas reservas.
+- Utilizador: criar conta e entrar, pedir uma recomendação de sala e horário com os motivos, reservar, consultar as reservas próximas, passadas e canceladas, cancelar, ver os recursos e relatar um problema numa sala (Figuras 13 a 23).
 
-- Gestor de recursos: gerir recursos e equipamentos, marcar um recurso como indisponível e reatribuir as reservas afetadas, com ajuda da IA.
+- Gestor: ver o painel com os recursos e todas as reservas, marcar uma sala como indisponível, reatribuir as reservas afetadas com a IA e tratar os problemas relatados (Figuras 24 a 26).
 
-- Administrador: gerir utilizadores e permissões e consultar todas as reservas.
+- Administrador: tudo o que o gestor faz, mais gerir utilizadores e perfis, consultar o registo de auditoria e ver e controlar o estado do sistema (Figuras 27 a 29).
 
-- Reservas sem sobreposições, mesmo com pedidos simultâneos.
+- Reservas sem sobreposições nem duplicados, mesmo com pedidos simultâneos e com falhas.
 
-10. Contributos relevantes
+10. Contributos relevantes e resultados
 
-- Um modelo de faltas explícito, com as garantias e as limitações definidas e cenários de falha que vamos demonstrar com testes.
+- A consistência das reservas é assegurada pela própria base de dados, independentemente de quantas instâncias da API existam. No teste de concorrência (17/12/2026), 20 pedidos simultâneos para a mesma sala e hora deram 1 reserva confirmada e 19 recusadas com 409; repetir o pedido vencedor devolveu a mesma reserva.
 
-- A consistência das reservas assegurada pela própria base de dados, com uma restrição de exclusão sobre intervalos de tempo, independentemente de quantas instâncias da API existam.
+- Um modelo de faltas explícito, com todos os cenários testados: queda de uma IA, das duas IAs, de uma API, corte de rede de uma IA e queda da base de dados primária, com promoção da réplica e volta ao normal.
 
-- A aplicação de um CSP a um problema real de afetação de recursos, com o mesmo motor a recomendar e a reatribuir reservas.
+- A aplicação de um CSP a um problema real de afetação de recursos, com o mesmo motor a recomendar, a marcar várias sessões e a reatribuir reservas. Comparado com a escolha do primeiro horário livre em 7 cenários, o CSP teve custo médio de 0,62 contra 3,62, escolheu melhor em 6 cenários e empatou em 1, com 9 a 11 ms por pedido (o primeiro livre leva 9 ms).
+
+- O limite de tentativas de login funciona com as duas APIs: 5 respostas 401 e depois 429.
 
 # Reflexão/ Conclusões
 
 11. Lições aprendidas
 
-Ao escrever o modelo de faltas percebemos que é preciso decidir cedo o que o sistema garante e o que não garante, e isso influenciou a arquitetura, por exemplo o número de instâncias por camada. Separar quem sugere (a IA) de quem confirma (a base de dados) torna mais simples garantir a consistência. Também ficou claro que convém começar por uma arquitetura simples e só acrescentar componentes quando forem necessários.
+Pôr as garantias na base de dados tornou o resto mais simples: a API e a IA puderam ser duplicadas sem cuidados especiais, porque nenhuma delas decide sozinha se uma reserva entra. Separar quem sugere (a IA) de quem confirma (a base de dados) foi a decisão mais importante do projeto.
+
+Só ao derrubar os serviços a sério encontrámos os erros escondidos. Por exemplo, o vigia contava o arranque da base de dados como uma falha e promovia a réplica sem razão; no Mac, o script que cria o utilizador da replicação não corria por falta de permissões; e a primeira forma de dar à API os dois endereços da base de dados não era aceite pelo SQLAlchemy. Na verificação final encontrámos ainda um caso em que a IA sugeria uma sala marcada como indisponível nesse dia (a base de dados recusava depois a reserva); a API passou a enviar à IA as indisponibilidades como períodos ocupados. Todos foram corrigidos e testados outra vez. Aprendemos também que a volta ao normal depois de um failover é tão importante como o failover em si: um primário antigo que arranca com dados velhos cria duas primárias diferentes.
 
 12. Limitações
 
-Ainda não existe protótipo, por isso não há resultados experimentais nem medições. O Nginx é único e é um ponto único de falha: se falhar, o sistema pára. A promoção da réplica a primário é manual. O ambiente de demonstração corre numa só máquina, por isso só simulamos falhas de contentores e de rede. O modelo considera paragens de componentes e não comportamentos maliciosos. A meta de 2 segundos para a recomendação é um objetivo inicial, a ajustar com medições.
+- A replicação é assíncrona: uma reserva confirmada no último instante antes de o primário cair pode não ter chegado à réplica.
+
+- Tudo corre numa só máquina e o vigia é único. O Nginx do site também é único e, se falhar, o site fica inacessível.
+
+- O certificado HTTPS é autoassinado (ambiente local) e, em repouso, só as passwords estão protegidas.
+
+- A IA não garante a solução ótima: devolve as melhores opções que encontra dentro da procura.
+
+- O modelo de faltas considera paragens de componentes e cortes de rede, uma falha de cada vez, e não comportamentos maliciosos.
 
 13. Trabalho futuro
 
-Nas próximas entregas vamos implementar o protótipo (base de dados com réplica, API de reservas, motor CSP inicial e interface web), fazer os testes de falha e de concorrência e comparar o motor CSP com a escolha do primeiro horário livre. Mais tarde, se houver tempo, pode juntar-se um segundo balanceador para retirar o ponto único de falha e um modelo simples de Machine Learning para prever a procura por dia e hora.
+Usar uma ferramenta própria de alta disponibilidade para o PostgreSQL, como Patroni ou repmgr, em várias máquinas, e duplicar o Nginx de entrada. No motor de IA, acrescentar AC-3 e branch and bound para reduzir a procura e garantir a melhor solução. Implementar a requisição de material, que ficou por fazer, e, se houver dados suficientes, um modelo simples para prever a procura por dia e hora.
 
 # Imagens
 
-As 12 imagens estão na pasta 02_Imagens (todas com mais de 3000 px no maior lado):
+As imagens estão na pasta 02_Imagens (todas com mais de 3000 px no maior lado). As figuras 1 a 12 são diagramas e mockups; as figuras 1, 5, 6, 10 e 11 foram atualizadas para a versão final. As figuras 13 a 29 são capturas da aplicação final.
 
-1. Arquitetura do sistema
+1. Arquitetura final (13 contentores)
 2. Diagrama de casos de uso
-3. Modelo de dados
+3. Modelo de dados (simplificado)
 4. Sequência do pedido de recomendação e da confirmação da reserva
 5. Fluxo do motor CSP
-6. Cenário de teste C3: falha do primário da base de dados
-7. Mockup do ecrã Nova reserva
-8. Mockup do ecrã com as opções recomendadas
-9. Mockup do painel do gestor
-10. Cenários de falha a testar
-11. Stack tecnológica proposta
+6. Failover da base de dados primária, com o vigia
+7. Mockup do ecrã Nova reserva (1.ª entrega)
+8. Mockup do ecrã com as opções recomendadas (1.ª entrega)
+9. Mockup do painel do gestor (1.ª entrega)
+10. Modelo de faltas: cenários e resultados dos testes
+11. Stack tecnológica final
 12. Planeamento do projeto
+13. Página inicial
+14. Login
+15. Registo
+16. Nova reserva
+17. Opções recomendadas pela IA, com os motivos
+18. Conflito: a sala já foi reservada (409)
+19. As minhas reservas: próximas
+20. As minhas reservas: passadas
+21. As minhas reservas: canceladas
+22. Recursos
+23. Relatar um problema
+24. Painel do gestor: recursos
+25. Painel do gestor: reservas
+26. Problemas relatados (gestor)
+27. Utilizadores (administrador)
+28. Registo de auditoria (administrador)
+29. Estado do sistema (administrador)
 
 # Ficheiros técnicos
 
 - Arquitetura do sistema: imagem 1 e 04_Documentacao_Tecnica/diagramas_vetoriais.
 - Diagramas UML: imagens 2 e 4.
 - Estrutura da base de dados: imagem 3 e 04_Documentacao_Tecnica/estrutura_base_dados.sql.
-- Capturas da aplicação: ainda não existe aplicação. Os mockups são as imagens 7 a 9.
-- Repositório Git: ainda não existe. Será criado e disponibilizado na 2.ª entrega, com o protótipo.
-- Modelo de faltas: 04_Documentacao_Tecnica/Modelo_de_Faltas_BookIT.pdf
+- Capturas da aplicação: imagens 13 a 29.
+- Repositório Git: https://github.com/yxsin720/BookIT (instruções para correr no README.md).
+- Modelo de faltas: 04_Documentacao_Tecnica/Modelo_de_Faltas_BookIT.pdf.
+- Resultados dos testes: 06_Dados_Investigacao.
+- Slides da apresentação final: 05_Artefactos/Grupo06_BookIT_Apresentacao_Final.pdf.
