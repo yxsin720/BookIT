@@ -4,4 +4,6 @@ node_modules/
 .DS_Store
 .env
 .claude/
+.pytest_cache/
+ia_completo.txt
 backend/infraestrutura/nginx/certs/

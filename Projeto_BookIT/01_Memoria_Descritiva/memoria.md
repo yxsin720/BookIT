@@ -13,7 +13,7 @@
 
 O BookIT é um sistema de reservas de salas, equipamentos e lugares de estudo, pensado para uma universidade, onde muitas pessoas disputam os mesmos recursos. O utilizador diz o que precisa, por exemplo uma sala para seis pessoas, durante duas horas, com projetor, e o sistema devolve as cinco melhores opções de sala e horário, cada uma com o motivo, em vez de o obrigar a experimentar combinações à mão.
 
-O sistema é distribuído e corre em 13 contentores Docker, geridos com Docker Compose. Um Nginx com HTTPS é a única entrada: reparte as páginas por dois contentores do frontend e passa os pedidos da API a um segundo Nginx, que os reparte por duas instâncias da API de reservas. A API fala com duas instâncias do serviço de IA, com um Redis e com uma base de dados PostgreSQL que tem um primário e uma réplica em streaming. Um vigia promove a réplica se o primário cair. A falha de uma IA, das duas IAs, de uma API, da rede de uma IA ou da base de dados primária não para o serviço.
+O sistema é distribuído e corre em 13 contentores Docker, geridos com Docker Compose. Um Nginx com HTTPS é a única entrada: reparte as páginas por dois contentores do frontend e passa os pedidos da API a um segundo Nginx, que os reparte por duas instâncias da API de reservas. A API fala com duas instâncias do serviço de IA, com um Redis e com uma base de dados PostgreSQL que tem um primário e uma réplica em streaming. Um vigia promove a réplica se o primário cair. A falha de uma IA, das duas IAs, de uma API, da rede de uma IA, da réplica ou da base de dados primária não para o serviço.
 
 A consistência é garantida pela base de dados. Uma restrição de exclusão sobre intervalos de tempo recusa duas reservas sobrepostas no mesmo recurso, venha o pedido de que instância vier; uma chave de idempotência evita criar a mesma reserva duas vezes quando um pedido é repetido; e um trigger recusa reservas em salas inativas, indisponíveis ou sem capacidade. A IA só sugere. Quem confirma é a base de dados, dentro de uma transação.
 
@@ -85,7 +85,7 @@ O Grupo 6 tem quatro estudantes: Francisco Silva, Lueji Covilhã, Yassin Latif e
 
 8.  Descrição da solução desenvolvida
 
-**Fluxo de uma reserva.** O utilizador entra na aplicação web e pede, por exemplo, uma sala para seis pessoas, durante duas horas, com projetor (Figura 16). O pedido chega por HTTPS ao Nginx, passa ao Nginx da API e é atendido por uma das duas instâncias da API. A API lê da base de dados os recursos e as reservas existentes e envia-os ao serviço de IA, que devolve as cinco melhores opções, cada uma com o motivo (Figuras 4 e 17). O utilizador escolhe e confirma. A API grava a reserva numa transação. Se entretanto outra pessoa ficou com a sala, a base de dados recusa a gravação, a API responde 409 e o utilizador pede novas opções (Figura 18).
+**Fluxo de uma reserva.** O utilizador entra na aplicação web e pede, por exemplo, uma sala para seis pessoas, durante duas horas, com projetor (Figura 16). O pedido chega por HTTPS ao Nginx, passa ao Nginx da API e é atendido por uma das duas instâncias da API. A API lê da base de dados os recursos, as reservas existentes e as indisponibilidades e envia-os ao serviço de IA, que devolve as cinco melhores opções, cada uma com o motivo (Figuras 4 e 17). O utilizador escolhe e confirma. A API grava a reserva numa transação. Se entretanto outra pessoa ficou com a sala, a base de dados recusa a gravação, a API responde 409 e o utilizador pede novas opções (Figura 18).
 
 **Arquitetura (Figura 1).** São 13 contentores: o Nginx do site (HTTPS, TLS 1.2 e 1.3), dois frontends, o Nginx da API, duas APIs, duas IAs, o Redis, a base de dados primária, a réplica, o vigia de failover e o contentor de controlo, que a página «Estado do sistema» usa para ver os serviços e pará-los ou arrancá-los. As instâncias do frontend, da API e da IA não guardam estado, por isso qualquer uma pode atender qualquer pedido.
 
@@ -93,7 +93,7 @@ O Grupo 6 tem quatro estudantes: Francisco Silva, Lueji Covilhã, Yassin Latif e
 
 **Motor de IA (Figura 5).** As variáveis são as sessões a marcar e o domínio de cada uma são os pares (sala, horário) possíveis. As restrições duras eliminam o que é impossível: tipo de recurso, capacidade, equipamento, horário de funcionamento, sala livre e hora ainda por passar. As restrições binárias evitam que duas sessões do mesmo pedido colidam. A procura usa backtracking com MRV, para escolher primeiro a variável com menos opções, e forward checking, para cortar cedo os caminhos sem saída. A função de custo ordena as opções que sobram pelas preferências: horas fora do período pedido, outro edifício, lugares vazios e ocupação da sala. Num exemplo típico, de 375 opções ficam 187 válidas e são devolvidas as 5 melhores. A API tenta a primeira IA e depois a segunda, no máximo 3 segundos cada; se nenhuma responder, sugere as primeiras opções livres que cumprem as regras e a reserva continua.
 
-**Tolerância a faltas (Figuras 6 e 10).** O Nginx da API tira de rotação uma API que falhe e repete o pedido na outra. O Nginx do site faz o mesmo com os frontends. Uma IA sem rede é tratada como uma IA em baixo. O vigia pergunta ao primário de 3 em 3 segundos se está vivo e, ao fim de 3 falhas seguidas, promove a réplica. As APIs ligam-se às duas bases de dados e escolhem sempre a que aceita escritas, por isso passam a escrever na réplica promovida sem mudar nada. Quando o primário antigo volta, copia os dados da réplica, incluindo as reservas feitas durante a falha, e volta a ser primário; a réplica volta a clonar-se a partir dele. Um script (`repor-cluster.sh`) faz esta volta ao normal de forma manual, com cópia de segurança.
+**Tolerância a faltas (Figuras 6 e 10).** O Nginx da API tira de rotação uma API que falhe e repete o pedido na outra. O Nginx do site faz o mesmo com os frontends. Uma IA sem rede é tratada como uma IA em baixo. Se a réplica cair, o primário continua a aceitar reservas e, quando ela volta, recebe o que ficou para trás. O vigia pergunta ao primário de 3 em 3 segundos se está vivo e, ao fim de 3 falhas seguidas, promove a réplica. As APIs ligam-se às duas bases de dados e escolhem sempre a que aceita escritas, por isso passam a escrever na réplica promovida sem mudar nada. Quando o primário antigo volta, copia os dados da réplica, incluindo as reservas feitas durante a falha, e volta a ser primário; a réplica volta a clonar-se a partir dele. Um script (`repor-cluster.sh`) faz esta volta ao normal de forma manual, com cópia de segurança.
 
 **Segurança.** Passwords com hash Argon2, sessões JWT válidas 1 hora, três perfis verificados em cada pedido, HTTPS com cabeçalhos de segurança, limite de 5 tentativas de login erradas por minuto (contado no Redis e partilhado pelas duas APIs, com resposta 429) e um registo de auditoria de logins, reservas e ações sobre os serviços (Figura 28). O contentor de controlo não tem porta para fora e só aceita pedidos da API com um segredo próprio.
 
@@ -113,7 +113,7 @@ O Grupo 6 tem quatro estudantes: Francisco Silva, Lueji Covilhã, Yassin Latif e
 
 - A consistência das reservas é assegurada pela própria base de dados, independentemente de quantas instâncias da API existam. No teste de concorrência (17/12/2026), 20 pedidos simultâneos para a mesma sala e hora deram 1 reserva confirmada e 19 recusadas com 409; repetir o pedido vencedor devolveu a mesma reserva.
 
-- Um modelo de faltas explícito, com todos os cenários testados: queda de uma IA, das duas IAs, de uma API, corte de rede de uma IA e queda da base de dados primária, com promoção da réplica e volta ao normal.
+- Um modelo de faltas explícito, com todos os cenários testados: queda de uma IA, das duas IAs, de uma API, corte de rede de uma IA, queda da réplica e queda da base de dados primária, com promoção da réplica e volta ao normal.
 
 - A aplicação de um CSP a um problema real de afetação de recursos, com o mesmo motor a recomendar, a marcar várias sessões e a reatribuir reservas. Comparado com a escolha do primeiro horário livre em 7 cenários, o CSP teve custo médio de 0,62 contra 3,62, escolheu melhor em 6 cenários e empatou em 1, com 9 a 11 ms por pedido (o primeiro livre leva 9 ms).
 
@@ -145,12 +145,12 @@ Usar uma ferramenta própria de alta disponibilidade para o PostgreSQL, como Pat
 
 # Imagens
 
-As imagens estão na pasta 02_Imagens (todas com mais de 3000 px no maior lado). As figuras 1 a 12 são diagramas e mockups; as figuras 1, 2, 3, 5, 6, 10 e 11 foram atualizadas para a versão final e as figuras 7 a 9 são os mockups da 1.ª entrega, mantidos para documentar o processo. As figuras 13 a 28 são capturas da aplicação final.
+As imagens estão na pasta 02_Imagens (todas com mais de 3000 px no maior lado). As figuras 1 a 12 são diagramas e mockups; as figuras 1 a 6, 10 e 11 foram atualizadas para a versão final e as figuras 7 a 9 são os mockups da 1.ª entrega, mantidos para documentar o processo. As figuras 13 a 28 são capturas da aplicação final.
 
 1. Arquitetura final (13 contentores)
 2. Diagrama de casos de uso (final)
 3. Modelo de dados final (14 tabelas)
-4. Sequência do pedido de recomendação e da confirmação da reserva
+4. Diagrama de sequência: recomendação e confirmação da reserva (final)
 5. Fluxo do motor CSP
 6. Failover da base de dados primária, com o vigia
 7. Mockup do ecrã Nova reserva (1.ª entrega)
@@ -180,9 +180,9 @@ As imagens estão na pasta 02_Imagens (todas com mais de 3000 px no maior lado).
 
 - Arquitetura do sistema: imagem 1 e 04_Documentacao_Tecnica/diagramas_vetoriais/img01_arquitetura.svg.
 - Diagramas UML: imagens 2 (casos de uso) e 4 (sequência) e 04_Documentacao_Tecnica/diagramas_vetoriais.
-- Estrutura da base de dados: imagem 3, 04_Documentacao_Tecnica/estrutura_base_dados.sql (14 tabelas) e diagramas_vetoriais/img03_modelo_dados.svg.
+- Estrutura da base de dados: imagem 3, 04_Documentacao_Tecnica/estrutura_base_dados.sql (14 tabelas) e diagramas_vetoriais/img03_modelo_dados.svg; base de dados de exemplo em 05_Artefactos/base_de_dados.
 - Capturas da aplicação: imagens 13 a 28 e 04_Documentacao_Tecnica/capturas.
-- Repositório Git: https://github.com/yxsin720/BookIT (instruções para correr no README.md).
+- Repositório Git: https://github.com/yxsin720/BookIT (instruções para correr no README.md e script de arranque backend/infraestrutura/docker/arrancar.sh).
 - Modelo de faltas: 04_Documentacao_Tecnica/Modelo_de_Faltas_BookIT.pdf.
 - Resultados dos testes: 06_Dados_Investigacao.
 - Slides da apresentação final: 05_Artefactos/Grupo06_BookIT_Apresentacao_Final.pdf.

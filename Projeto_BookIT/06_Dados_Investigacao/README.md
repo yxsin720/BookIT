@@ -42,7 +42,7 @@ O CSP escolheu melhor em 6 dos 7 cenários e empatou em 1.
 | C1. Cai uma API | O site continua a responder pela outra. Testado |
 | C2. Cai uma IA / as duas | A recomendação continua (outra IA ou primeiras opções livres). Testado |
 | C3. Cai a BD primária | O vigia promove a réplica e as reservas continuam; a volta ao normal deixa a réplica outra vez em streaming. Testado |
-| C4. Cai a réplica | Não demonstrado |
+| C4. Cai a réplica | O primário continua a aceitar reservas; ao voltar, a réplica recupera o que perdeu. Testado (verificação final) |
 | C5. Corte de rede de uma IA | Tratado como uma IA em baixo. Testado |
 
 Detalhes em `04_Documentacao_Tecnica/Modelo_de_Faltas_BookIT.pdf`.
@@ -66,6 +66,7 @@ Repetimos os testes num ambiente montado só para isso: PostgreSQL 16 (primário
 | Caem a ia-1 e a ia-2 | Origem «primeiro_livre», com opções |
 | Cai a api-1 | Todos os pedidos pelo Nginx deram 200 (api-2) |
 | Cai a BD primária | O vigia promoveu a réplica; a reserva voltou a ser aceite 8 s depois da queda |
+| Cai a réplica | Com a réplica parada, 5 reservas seguidas → 201 e o vigia não promoveu nada; ao arrancar, a réplica voltou a streaming sem nova cópia e recebeu as 5 reservas (atraso 0) |
 | Volta automática do db (2 ciclos) | O db antigo copiou a réplica e voltou a primário; a réplica voltou a streaming; as reservas feitas durante a falha estavam nas duas BD |
 | Compilação do frontend (`vite build`) | Sem erros |
 

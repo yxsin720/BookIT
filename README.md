@@ -70,6 +70,7 @@ Comparação com o «primeiro horário livre», em 7 cenários: custo médio **0
 | Cai uma API | O `nginx-api` tira-a de rotação e envia os pedidos para a outra |
 | Cai um frontend | O `nginx` serve as páginas a partir do outro |
 | Corte de rede numa IA | Tratado como uma IA em baixo |
+| Cai a réplica | O primário continua a aceitar reservas; quando volta, a réplica recebe o que perdeu |
 | Cai a BD primária | O vigia promove a réplica (3 falhas seguidas, de 3 em 3 s) e a API passa a escrever nela |
 
 Quando o `db` antigo volta a arrancar, copia os dados da réplica promovida e volta a ser a primária; a réplica volta a clonar-se a partir dele. O script `repor-cluster.sh` faz o mesmo de forma manual, com cópia de segurança.
@@ -90,6 +91,15 @@ Limites: o certificado é autoassinado (ambiente local) e, em repouso, só as pa
 
 Requisitos: Docker Desktop e Git.
 
+**De uma vez.** O script de arranque cria o `.env` (com segredos novos), gera o certificado HTTPS, arranca os 13 contentores e cria os dados de exemplo:
+
+```bash
+bash backend/infraestrutura/docker/arrancar.sh
+# Windows: & "C:\Program Files\Git\bin\bash.exe" backend/infraestrutura/docker/arrancar.sh
+```
+
+**Passo a passo.**
+
 1. Criar `backend/infraestrutura/docker/.env` a partir de `backend/.env.exemplo` e trocar os segredos (`JWT_SECRET`, `CONTROLO_TOKEN`, passwords).
 2. Gerar o certificado HTTPS uma vez (ver `backend/infraestrutura/README.md`).
 3. Arrancar tudo:
@@ -100,7 +110,15 @@ Requisitos: Docker Desktop e Git.
    docker compose -f dockercompose.yml ps
    ```
 
-4. Abrir `https://localhost:8443`. O browser avisa que o certificado é autoassinado: **Avançado → Continuar**.
+4. Criar os dados de exemplo (salas, material e contas de teste; pode repetir-se sem duplicar):
+
+   ```bash
+   docker exec bookit-api-1 python -m app.criar_dados
+   ```
+
+5. Abrir `https://localhost:8443`. O browser avisa que o certificado é autoassinado: **Avançado → Continuar**.
+
+Contas de teste (password `bookit123`): `ana@bookit.pt` (utilizador), `gestor@bookit.pt` (gestor) e `admin@bookit.pt` (administrador).
 
 O `.env` e a pasta `certs/` nunca vão para o repositório.
 
@@ -122,9 +140,9 @@ O `.env` e a pasta `certs/` nunca vão para o repositório.
 | `backend/ia/` | Serviço de IA (CSP) e os seus testes |
 | `backend/db/` | Esquema da base de dados (`BookIT.sql`) |
 | `backend/controlo/` | Contentor que controla os serviços para a página «Estado do sistema» |
-| `backend/infraestrutura/` | Docker Compose, Nginx, réplica e failover |
+| `backend/infraestrutura/` | Docker Compose, Nginx, réplica, failover e script de arranque (`docker/arrancar.sh`) |
 | `backend/scripts/` | Testes de concorrência, comparação e integração |
-| `Projeto_BookIT/` | Memória descritiva e arquivo documental das entregas |
+| `Projeto_BookIT/` | Memória descritiva e arquivo documental das entregas (relatório final em `05_Artefactos/`) |
 
 ## Tecnologias
 
