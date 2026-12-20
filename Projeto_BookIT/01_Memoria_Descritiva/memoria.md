@@ -1,16 +1,13 @@
 # Memória Descritiva - BookIT
 
-**BookIT: sistema distribuído de reservas com recomendação inteligente**
+# Identificação
 
-a. Yassin Latif, Yosvany Costa Nunes, Francisco Silva e Lueji Covilhã (Grupo 6)
-
-b. 20240626, 20230853, 20241293 e 20241725
-
-c. Licenciatura em Engenharia Informática / Projeto de Desenvolvimento de Software
-
-d. 3.º ano / 5.º semestre (2026/2027)
-
-e. Rui Pascoal e Miguel Boavida
+- Nome do projeto: BookIT: sistema distribuído de reservas com recomendação inteligente
+- Ano letivo: 2026/2027
+- Semestre: 5.º semestre (3.º ano)
+- Unidade(s) curricular(es): Projeto de Desenvolvimento de Software; Engenharia de Software; Segurança Informática; Sistemas Distribuídos; Inteligência Artificial
+- Docente(s): Rui Pascoal e Miguel Boavida (Projeto de Desenvolvimento de Software); Rui Ramos (Engenharia de Software); Sérgio Nunes e Pedro Brandão (Segurança Informática); Pedro Rosa (Sistemas Distribuídos); Samuel Gomes (Inteligência Artificial)
+- Estudantes (Grupo 6, Licenciatura em Engenharia Informática): Francisco Silva (20241293), Lueji Covilhã (20241725), Yassin Latif (20240626) e Yosvany Costa Nunes (20230853)
 
 # Resumo
 
@@ -24,7 +21,7 @@ A recomendação usa um Problema de Satisfação de Restrições (CSP), resolvid
 
 Os testes confirmaram as garantias: de 20 pedidos simultâneos para a mesma sala e hora, só 1 foi confirmado e os outros 19 foram recusados; e, em 7 cenários, o CSP teve um custo médio de 0,62 contra 3,62 da escolha do primeiro horário livre, com 9 a 11 ms por pedido.
 
-# Contexto/ Introdução
+# Contexto
 
 1.  Problema abordado
 
@@ -82,7 +79,7 @@ GitHub para o repositório, as tarefas e a revisão de código. Visual Studio Co
 
 7.  Estrutura da equipa
 
-O Grupo 6 tem quatro estudantes: Yassin Latif, Yosvany Costa Nunes, Francisco Silva e Lueji Covilhã. O trabalho dividiu-se em quatro áreas: API e lógica de reservas, interface web, motor de IA, e base de dados com infraestrutura. Cada elemento ficou responsável por uma área, mas todos participaram na documentação, nos testes, na revisão do código dos colegas e na apresentação.
+O Grupo 6 tem quatro estudantes: Francisco Silva, Lueji Covilhã, Yassin Latif e Yosvany Costa Nunes. O trabalho dividiu-se em quatro áreas: API e lógica de reservas, interface web, motor de IA, e base de dados com infraestrutura. Cada elemento ficou responsável por uma área, mas todos participaram na documentação, nos testes, na revisão do código dos colegas e na apresentação.
 
 # Resultados
 
@@ -112,7 +109,7 @@ O Grupo 6 tem quatro estudantes: Yassin Latif, Yosvany Costa Nunes, Francisco Si
 
 - Reservas sem sobreposições nem duplicados, mesmo com pedidos simultâneos e com falhas.
 
-10. Contributos relevantes e resultados
+10. Contributos relevantes
 
 - A consistência das reservas é assegurada pela própria base de dados, independentemente de quantas instâncias da API existam. No teste de concorrência (17/12/2026), 20 pedidos simultâneos para a mesma sala e hora deram 1 reserva confirmada e 19 recusadas com 409; repetir o pedido vencedor devolveu a mesma reserva.
 
@@ -122,7 +119,7 @@ O Grupo 6 tem quatro estudantes: Yassin Latif, Yosvany Costa Nunes, Francisco Si
 
 - O limite de tentativas de login funciona com as duas APIs: 5 respostas 401 e depois 429.
 
-# Reflexão/ Conclusões
+# Reflexão
 
 11. Lições aprendidas
 
@@ -148,11 +145,11 @@ Usar uma ferramenta própria de alta disponibilidade para o PostgreSQL, como Pat
 
 # Imagens
 
-As imagens estão na pasta 02_Imagens (todas com mais de 3000 px no maior lado). As figuras 1 a 12 são diagramas e mockups; as figuras 1, 5, 6, 10 e 11 foram atualizadas para a versão final. As figuras 13 a 29 são capturas da aplicação final.
+As imagens estão na pasta 02_Imagens (todas com mais de 3000 px no maior lado). As figuras 1 a 12 são diagramas e mockups; as figuras 1, 2, 3, 5, 6, 10 e 11 foram atualizadas para a versão final e as figuras 7 a 9 são os mockups da 1.ª entrega, mantidos para documentar o processo. As figuras 13 a 29 são capturas da aplicação final.
 
 1. Arquitetura final (13 contentores)
-2. Diagrama de casos de uso
-3. Modelo de dados (simplificado)
+2. Diagrama de casos de uso (final)
+3. Modelo de dados final (14 tabelas)
 4. Sequência do pedido de recomendação e da confirmação da reserva
 5. Fluxo do motor CSP
 6. Failover da base de dados primária, com o vigia
@@ -182,10 +179,10 @@ As imagens estão na pasta 02_Imagens (todas com mais de 3000 px no maior lado).
 
 # Ficheiros técnicos
 
-- Arquitetura do sistema: imagem 1 e 04_Documentacao_Tecnica/diagramas_vetoriais.
-- Diagramas UML: imagens 2 e 4.
-- Estrutura da base de dados: imagem 3 e 04_Documentacao_Tecnica/estrutura_base_dados.sql.
-- Capturas da aplicação: imagens 13 a 29.
+- Arquitetura do sistema: imagem 1 e 04_Documentacao_Tecnica/diagramas_vetoriais/img01_arquitetura.svg.
+- Diagramas UML: imagens 2 (casos de uso) e 4 (sequência) e 04_Documentacao_Tecnica/diagramas_vetoriais.
+- Estrutura da base de dados: imagem 3, 04_Documentacao_Tecnica/estrutura_base_dados.sql (14 tabelas) e diagramas_vetoriais/img03_modelo_dados.svg.
+- Capturas da aplicação: imagens 13 a 29 e 04_Documentacao_Tecnica/capturas.
 - Repositório Git: https://github.com/yxsin720/BookIT (instruções para correr no README.md).
 - Modelo de faltas: 04_Documentacao_Tecnica/Modelo_de_Faltas_BookIT.pdf.
 - Resultados dos testes: 06_Dados_Investigacao.
